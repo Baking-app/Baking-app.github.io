@@ -23,7 +23,7 @@ function parseIng(raw){
   else{
     let [,a,b,,u,name]=m,g=0;
     const un=u&&UNITS.find(x=>new RegExp('^(?:'+x[1].source+')$','i').test(u))[0];
-    name=name.replace(/\(([^)]*)\)/g,(all,p)=>{const w=p.match(new RegExp('('+NUM+')(?:\\s*(?:-|–|to|tot)\\s*('+NUM+'))?\\s*(?:g|gr|gram|grams)\\b','i'));if(!w||g)return w?'':all;g=w[2]?(num(w[1])+num(w[2]))/2:num(w[1]);return ''}).replace(/^\s*\/\s*\d+\s*(g|ml|oz)\b/,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
+    name=name.replace(/\(([^)]*)\)/g,(all,p)=>{const w=p.match(new RegExp('('+NUM+')(?:\\s*(?:-|–|to|tot)\\s*('+NUM+'))?\\s*(?:g|gr|gram|grams)\\b','i'));if(!w||g)return w?'':all;g=w[2]?(num(w[1])+num(w[2]))/2:num(w[1]);return ''}).replace(new RegExp('^\\s*(?:\\/|or|\\|)\\s*('+NUM+')\\s*(g|grams?|ml|oz|ounces?)\\b','i'),(_,n,u)=>{if(/^g/i.test(u)&&!g)g=num(n);return ''}).replace(new RegExp('^\\s*\\(\\s*(?:about |ca\\.? )?'+NUM+'[^)]*?(?:'+UN+')(?![a-z])[^)]*\\)','i'),'').replace(/^[\s,]+/,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
     r={q:num(a),q2:b?num(b):0,u:un||'',g,name};
   }
   const head=r.name.split(/[,(]/)[0];
@@ -190,7 +190,35 @@ async function boardPins(url){
   const d=await pidget(p.length>1&&!/^(_|pins)/.test(p[1])?`boards/${encodeURIComponent(p[0])}/${encodeURIComponent(p[1])}/pins/`:`users/${encodeURIComponent(p[0])}/pins/`);
   return{name:d.board&&d.board.name||p[0],pins:(d.pins||[]).map(pinInfo).filter(x=>x.img)};
 }
+// Recipe cards as the common WordPress recipe plugins write them
+function fromCard(html){
+  const d=new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(span|label|strong|a)>(?=<|\w)/gi,'</$1> '),'text/html');
+  d.querySelectorAll('input,button,svg,script,style,noscript,figure,img,label:empty,.sr-only,.screen-reader-text,.wprm-screen-reader-text,.wprm-checkbox-container,.tr-ingredient-checkbox-container').forEach(x=>x.remove());
+  const tx=e=>(e?e.textContent:'').replace(/\s+/g,' ').replace(/\s+([,.;:)])/g,'$1').replace(/\(\s+/g,'(').trim();
+  const box=(...s)=>s.map(x=>d.querySelector(x)).find(Boolean);
+  const list=(b,item,head)=>b?[...b.querySelectorAll(item+','+head)].filter(e=>!e.parentElement.closest(item)).map(e=>e.matches(item)?tx(e):tx(e)&&tx(e).length<60&&!/^(ingredients|instructions|method|directions)$/i.test(tx(e))?tx(e).replace(/:$/,'')+':':'').filter(Boolean):[];
+  let ing=[],steps=[],time='',makes='';
+  const w=box('.wprm-recipe-ingredients-container');
+  if(w){const c=w.closest('.wprm-recipe')||d;ing=list(w,'.wprm-recipe-ingredient','.wprm-recipe-group-name');steps=[...(c.querySelector('.wprm-recipe-instructions-container')||d).querySelectorAll('.wprm-recipe-instruction-text')].map(tx);
+    time=tx(c.querySelector('.wprm-recipe-total-time-container')).replace(/^[^\d]*/,'').replace(/(\d+)\s*(hours?|minutes?|uur|uren|minuten|hrs?|mins?|minuut)\s*\2?\b/gi,'$1 $2');makes=[tx(c.querySelector('.wprm-recipe-servings')),tx(c.querySelector('.wprm-recipe-servings-unit'))].filter(Boolean).join(' ')}
+  else if(box('.tasty-recipes-ingredients')){ing=list(box('.tasty-recipes-ingredients-body','.tasty-recipes-ingredients'),'li','h4,h3,p');steps=list(box('.tasty-recipes-instructions-body','.tasty-recipes-instructions'),'li','h9');time=tx(box('.tasty-recipes-total-time'));makes=tx(box('.tasty-recipes-yield'))}
+  else if(box('.jetpack-recipe-ingredients')){ing=list(box('.jetpack-recipe-ingredients'),'li','h4,h5');steps=(box('.jetpack-recipe-directions','.e-instructions')?.textContent||'').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>10)}
+  else if(box('.mv-create-ingredients')){ing=list(box('.mv-create-ingredients'),'li','h4');steps=list(box('.mv-create-instructions'),'li','h9')}
+  if(ing.length<2)return null;
+  if(/^\d+$/.test(makes))makes+=' servings';
+  return tidy({ing,steps,mins:times(time).reduce((s,x)=>s+x.hi,0),makes:makes.slice(0,60)});
+}
+async function fromSite(url){
+  const u=new URL(url),slug=(u.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html?$/,'');if(!slug)return null;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
+  try{const x=await fetch(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed=wp:featuredmedia&_fields=title,content,_links,_embedded`,{signal:c.signal});if(!x.ok)return null;const p=(await x.json())[0];if(!p?.content)return null;
+    const html=p.content.rendered||'';let q=fromCard(html);
+    if(!q){const d=new DOMParser().parseFromString(html.replace(/<li[^>]*>/gi,'\n* ').replace(/<h[1-6][^>]*>/gi,'\n# ').replace(/<br\s*\/?>|<\/(p|li|h[1-6]|div)>/gi,'\n'),'text/html');d.querySelectorAll('script,style,figure').forEach(e=>e.remove());q=fromText(d.body.textContent);if(q.ing.filter(l=>parseIng(l).k).length<3||!q.steps.length)return null}
+    q.title=plain(p.title?.rendered);q.img=safeUrl(p._embedded?.['wp:featuredmedia']?.[0]?.source_url||'');return q;
+  }catch{return null}finally{clearTimeout(t)}
+}
 async function readRecipe(url){
+  const own=await fromSite(url);if(own&&own.steps.length)return own;
   const [h,m]=await Promise.allSettled([getPage(url,true),getPage(url,false)]);
   const a=h.status==='fulfilled'?fromLD(h.value):null;if(a&&a.ing.length)return a;
   if(m.status==='fulfilled'){const b=fromText(m.value);if(!/just a moment|access denied/i.test(b.title)&&b.ing.filter(x=>parseIng(x).k).length>1)return b;if(!/just a moment|access denied/i.test(b.title))return{title:b.title,img:b.img,ing:[],steps:[]}}
