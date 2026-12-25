@@ -3,6 +3,7 @@ const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelecto
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const P={next:'<path d="M9 5l7 7-7 7"/>',swap:'<path d="M4 9h14l-4-4M20 15H6l4 4"/>',check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',book:'<path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2z"/><path d="M5 18a2 2 0 012-2h12"/>',diary:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.500-2.500h5L16 6"/>',help:'<path d="M5 13h14l-1.500 7h-11z"/><path d="M12 13V4M9 4h6"/>',back:'<path d="M15 5l-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',star:'<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',down:'<path d="M6 9l6 6 6-6"/>',say:'<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4 4 0 010 6"/>',dots:'<circle cx="5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="19" cy="12" r=".6"/>'};
+P.cake='<path d="M5 20v-8h14v8zM3 20h18M5 16c2.300 1.500 4.700 1.500 7 0s4.700-1.500 7 0M12 12V8M12 5v.01"/>';
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 // Little drawings for recipes without a photo
@@ -87,46 +88,57 @@ const cakeRows=c=>{
   const row=(act,l,v,cols)=>`<button class="set" data-act="${act}"><span class="k">${l}</span><span class="v">${esc(v)}</span><span class="sws">${cols.filter(Boolean).map(x=>`<i style="background:${x}"></i>`).join('')}</span>${ic('next')}</button>`;
   return row('csize','Size',`${c.a} cm, ${c.n} layers`,[])+row('cbase','Layers',PARTS.base[c.base].name,[PARTS.base[c.base].col])+row('cfill','Filling',c.fills.map((k,i)=>i?PARTS.fill[k].name.toLowerCase():PARTS.fill[k].name).join(', '),c.fills.map(k=>PARTS.fill[k].col))+row('ccover','Finish',c.cover==='none'?'None':PARTS.cover[c.cover].name,[PARTS.cover[c.cover].col])};
 V.home=()=>{
-  const m=matches(),b=S.bake&&rec(S.bake.id),n=S.have.length;
+  const m=matches(),n=S.have.length;
   return`<div class="top cake"><h1>Design a cake</h1><div id="cake">${drawCake(S.cake)}</div></div>
   <div class="sec sets"><div id="cwords">${cakeRows(S.cake)}</div><button class="btn wide" data-act="cmake">Create recipe</button></div>
-  ${b?`<div class="sec"><a class="btn alt wide" href="#bake/${b.id}">Continue ${esc(b.title)}</a></div>`:''}
-  <div class="sec"><h2>Bake from your kitchen</h2><div class="chips"><button class="chip" data-act="have">${n} ${n===1?'ingredient':'ingredients'}${ic('down')}</button><button class="chip" data-act="time">${TIMES.find(t=>t[0]===S.time)?.[1]||'Any time'}${ic('down')}</button></div><div style="margin-top:8px">${m.slice(0,4).map(({r,miss})=>row(r,miss.length?`Needs ${esc(miss.slice(0,2).join(', '))}${miss.length>2?` and ${miss.length-2} more`:''}`:`<span class="good">You have everything</span>`)).join('')||'<p class="soft">None of your recipes fit in that time.</p>'}</div></div>
-  ${isIOS&&!standalone&&!S.hint?`<div class="sec"><div class="note" style="margin:0"><h3>Put Crumb on your home screen first</h3><p>Tap Safari’s Share button, then “Add to Home Screen”. The home screen app keeps its own recipes, so start saving there and not here.</p><button class="link" data-act="hint">Got it</button></div></div>`:''}`;
+  <div class="sec"><h2>Bake from your kitchen</h2><div class="chips"><button class="chip" data-act="have">${n} ${n===1?'ingredient':'ingredients'}${ic('down')}</button><button class="chip" data-act="time">${TIMES.find(t=>t[0]===S.time)?.[1]||'Any time'}${ic('down')}</button></div><div style="margin-top:8px">${m.slice(0,4).map(({r,miss})=>row(r,miss.length?`Needs ${esc(miss.slice(0,2).join(', '))}${miss.length>2?` and ${miss.length-2} more`:''}`:`<span class="good">You have everything</span>`)).join('')||'<p class="soft">None of your recipes fit in that time.</p>'}</div></div>`;
 };
 const partRow=(kind,k,act,on)=>{const p=PARTS[kind][k];return`<button class="row" data-act="${act}" data-k="${k}" aria-pressed="${on}"><span class="dot" style="background:${p.col||'transparent'}"></span><div><h3>${esc(p.name)}</h3><p class="small soft">${p.tip}</p></div>${on?ic('check'):''}</button>`};
-let ideas=null,look={q:'',hits:[],left:0,failed:0,job:0};
+let look={q:'',hits:[],left:0,failed:0,job:0};
 function foundHtml(){
   const{q,hits,left,failed}=look;if(!q)return'';
   const mine=S.recipes.filter(r=>{const t=(r.title.match(/\p{L}+/gu)||[]).map(stem);return(q.match(/\p{L}+/gu)||[q]).map(stem).filter(w=>!/^(recipe|recept)$/.test(w)).every(w=>t.some(x=>x.startsWith(w)))}).slice(0,6);
-  return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}<h2>Results for “${esc(q)}”</h2>${hits.length?grid(hits,'hit'):left?'':`<p class="soft" style="margin-bottom:12px">${failed===SITES.length?'The search needs an internet connection. Check it and try again.':'Nothing found. Try a shorter or English search word.'}</p>`}${left?'<p class="soft">Searching baking sites…</p>':''}<a class="btn alt wide" style="margin-top:6px" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe'))}">Search on Pinterest</a><p class="small soft" style="margin-top:8px">Found a pin you like? Copy its link and paste it above.</p></div>`;
+  return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}<h2>Results for “${esc(q)}”</h2>${hits.length?cards(hits,'hit'):left?'':`<p class="soft" style="margin-bottom:12px">${failed===SITES.length?'The search needs an internet connection. Check it and try again.':'Nothing found. Try a shorter or English search word.'}</p>`}${left?'<p class="soft">Searching baking sites…</p>':''}<a class="btn alt wide" style="margin-top:6px" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe'))}">Search on Pinterest</a><p class="small soft" style="margin-top:8px">Found a pin you like? Copy its link and paste it in the search box.</p></div>`;
 }
 function searchAll(q){
   const job=look.job+1;look={q,hits:[],left:SITES.length,failed:0,job};
-  const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
+  render();const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
   let t;SITES.forEach(s=>searchSite(s,q).then(h=>{if(look.job!==job)return;look.hits=[...look.hits,...h].sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,40)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;clearTimeout(t);if(look.left)t=setTimeout(paint,350);else paint()}));
 }
-V.find=()=>`<div class="top"><h1>Find a recipe</h1>
-  <form data-form="pinsearch" class="join" style="margin-top:18px"><input type="search" name="q" value="${esc(look.q)}" placeholder="Search recipes" aria-label="What do you want to bake?" enterkeyhint="search"><button class="btn">Search</button></form>
-  <form data-form="link" class="join" style="margin-top:10px"><input type="text" inputmode="url" name="u" placeholder="Paste a pin or recipe link" aria-label="Pin or recipe link" autocomplete="off"><button class="btn">Get recipe</button></form>
-  </div>
-  <div id="found">${foundHtml()}</div>
-  <div class="sec"><h2>From your Pinterest</h2>${S.boards.length?`<div class="scroll">${S.boards.map((b,i)=>`<button class="chip" data-act="board" data-i="${i}" aria-pressed="${i===(S.bi||0)}">${esc(b.name)}</button>`).join('')}<button class="chip" data-act="addboard">Add a board</button></div><div id="pins" style="margin-top:14px"><p class="soft">Loading your pins…</p></div>`:`<p class="soft">Connect a public board and your saved pins show up here. Tap one to get the actual recipe.</p><button class="btn alt" style="margin-top:14px" data-act="addboard">Connect a board</button>`}</div>
-  <div class="sec"><h2>Ideas for today</h2><div id="ideas"><p class="soft">Loading ideas…</p></div></div>
-  <div class="sec"><button class="link" data-act="new">Write or paste a recipe yourself</button></div>`;
+const THEMES=[['Cakes','cake'],['Tarts','tart'],['Bread','bread'],['Cookies','cookies'],['Brioche','brioche'],['Chocolate','chocolate'],['Cheesecake','cheesecake'],['Croissants','croissant'],['Macarons','macaron']];
+let theme=Math.floor(Date.now()/864e5)%5;const themed={};
+const iosHint=()=>isIOS&&!standalone&&!S.hint?`<div class="sec"><div class="note" style="margin:0"><h3>Put Crumb on your home screen first</h3><p>Tap Safari’s Share button, then “Add to Home Screen”. The home screen app keeps its own recipes, so start saving there and not here.</p><button class="link" data-act="hint">Got it</button></div></div>`:'';
+V.find=()=>{const b=S.bake&&rec(S.bake.id);
+  return`<div class="top front"><h1>What are you baking?</h1>
+  <form data-form="pinsearch" class="search" role="search">${ic('find')}<input type="search" name="q" value="${esc(look.q)}" placeholder="Search, or paste a link" aria-label="Search recipes, or paste a recipe or Pinterest link" enterkeyhint="search" autocomplete="off">${look.q?`<button type="button" data-act="clear" aria-label="Clear search">${ic('x')}</button>`:''}</form></div>
+  ${look.q?`<div id="found">${foundHtml()}</div>`:`${iosHint()}
+  ${b?`<div class="sec"><a class="btn wide" href="#bake/${b.id}">Continue ${esc(b.title)}</a></div>`:''}
+  <div class="sec tight"><div class="scroll tabs">${THEMES.map(([l],i)=>`<button data-act="theme" data-i="${i}" aria-pressed="${i===theme}">${l}</button>`).join('')}</div><div id="browse">${browseHtml()}</div></div>
+  ${S.recipes.length?`<div class="sec"><div class="hd"><h2>Your recipes</h2><a class="link" href="#book">See all</a></div><div class="scroll strip">${S.recipes.slice(0,8).map(r=>`<a href="#r/${r.id}"><span class="pic">${pic(r)}</span><b>${full(r)}</b></a>`).join('')}</div></div>`:''}
+  <div class="sec"><h2>From Pinterest</h2>${S.boards.length?`<div class="scroll">${S.boards.map((b,i)=>`<button class="chip" data-act="board" data-i="${i}" aria-pressed="${i===(S.bi||0)}">${esc(b.name)}</button>`).join('')}<button class="chip" data-act="addboard">Add a board</button></div><div id="pins" style="margin-top:14px"><p class="soft">Loading your pins…</p></div>`:`<p class="soft">Connect one of your public boards to see your pins here, and get the recipe behind each one.</p><button class="btn alt" style="margin-top:14px" data-act="addboard">Connect a board</button>`}</div>`}`};
+const card=(p,i,act,lead)=>`<button class="card${lead?' lead':''}" data-act="${act}" data-i="${i}"><img src="${esc(lead&&p.big||p.img)}" alt="" ${lead?'':'loading="lazy"'} referrerpolicy="no-referrer"><b>${esc(p.title)}</b><span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span></button>`;
+const cards=(a,act)=>`<div class="cards">${a.map((p,i)=>card(p,i,act,!i)).join('')}</div>`;
+function browseHtml(){const t=themed[theme];if(t?.list.length)return cards(t.list,'brow');
+  return t&&!t.left?'<p class="soft" style="padding:20px 0">New recipes need an internet connection. Your own recipes work without it.</p>':'<div class="cards" aria-label="Loading"><span class="card lead"><i></i></span><span class="card"><i></i></span><span class="card"><i></i></span></div>'}
+function loadBrowse(){
+  const n=theme;if(themed[n]&&(themed[n].list.length||themed[n].left))return;const t=themed[n]={list:[],left:SITES.length};let all=[];
+  // wait for all sites, but no longer than 2.5 seconds, so pictures don't jump around
+  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,13);if(theme===n&&$('#browse')&&(t.list.length||!t.left))$('#browse').innerHTML=browseHtml()};
+  const tm=setTimeout(()=>{if(all.length>5)show()},2500);
+  SITES.forEach(s=>searchSite(s,THEMES[n][1],'date').then(h=>all.push(...h.filter(x=>!/^how to|\btips\b|\bguide\b|\bvs\b|round-?up|\bbest\b.*\bfor\b/i.test(x.title)).map((x,i)=>({...x,i}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
+}
 const savedAs=u=>u&&S.recipes.find(r=>r.src===u);
 const grid=(a,act)=>`<div class="pins">${a.map((p,i)=>`<button data-act="${act}" data-i="${i}"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(p.title||'Untitled pin')}</b>${p.site?`<span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span>`:''}</button>`).join('')}</div>`;
 let curPins=[];
 async function loadFind(){
+  if(look.q)return;loadBrowse();
   if(S.boards.length){const b=S.boards[S.bi||0]||S.boards[0];try{const d=await boardPins(b.url);curPins=d.pins;if($('#pins'))$('#pins').innerHTML=(d.pins.length?grid(d.pins,'pin'):'<p class="soft">This board has no pins yet.</p>')+`<button class="link" data-act="rmboard">Disconnect this board</button>`}catch{if($('#pins'))$('#pins').innerHTML=`<p class="soft">Couldn’t load this board. Check your connection and that the board is still public.</p><button class="link" data-act="rmboard">Disconnect this board</button>`}}
-  try{if(!ideas){const j=await(await fetch('https://www.themealdb.com/api/json/v1/1/filter.php?c=Dessert')).json();const a=j.meals.filter(m=>!/pancake|pudding$/i.test(m.strMeal)),s=Math.floor(Date.now()/864e5)*5%a.length;ideas=[...a.slice(s),...a.slice(0,s)].slice(0,8).map(m=>({id:m.idMeal,title:m.strMeal,img:safeUrl(m.strMealThumb)+'/medium'}))}
-    if($('#ideas'))$('#ideas').innerHTML=grid(ideas,'idea')+'<p class="small soft">Recipes and photos from <a href="https://www.themealdb.com" target="_blank" rel="noopener">TheMealDB</a></p>'}catch{if($('#ideas'))$('#ideas').innerHTML='<p class="soft">Ideas need an internet connection.</p>'}
 }
 let filt={q:''};
 const bookList=()=>{const q=filt.q.toLowerCase(),a=S.recipes.filter(r=>(!q||(r.title+' '+r.ing.join(' ')).toLowerCase().includes(q)));return a.map(r=>{const b=bakesOf(r.id);return row(r,b.length?`Baked ${b.length===1?'once':b.length+' times'} ${starRow(b[0].stars)}`:'')}).join('')||`<p class="soft">${q?'No recipe matches that.':'Nothing here yet. Search for a recipe and save it.'}</p>`};
 V.book=()=>`<div class="top"><h1>Your recipes</h1><input type="search" id="q" style="margin-top:18px" value="${esc(filt.q)}" placeholder="Search by name or ingredient" aria-label="Search your recipes"></div>
   <div class="sec" style="padding-top:18px"><div class="chips"><button class="chip" data-act="new">Add a recipe</button></div><div id="list" style="margin-top:8px">${bookList()}</div></div>`;
-V.diary=()=>`<div class="top"><h1>Baking diary</h1><p class="hint">${S.bakes.length?`${S.bakes.length} ${S.bakes.length===1?'bake':'bakes'} so far.`:'Every bake you finish lands here, with your photo and what to change next time.'}</p></div><div class="sec">${[...S.bakes].sort((a,b)=>b.at-a.at).map(b=>`<article class="entry">${b.img?`<div class="im">${pic(b)}</div>`:''}<h2>${esc(b.title)}</h2><p class="soft small">${day(b.at)}${b.tin?', '+esc(b.tin):''}</p><p>${starRow(b.stars)}</p>${b.note?`<p class="note" style="margin-top:8px">${esc(b.note)}</p>`:''}${rec(b.rid)?`<a class="link" href="#r/${b.rid}">Bake it again</a>`:''} <button class="link" style="margin-left:18px" data-act="delbake" data-id="${b.id}">Delete</button></article>`).join('')||`<a class="btn wide" href="#home">Pick something to bake</a>`}</div>`;
+V.diary=()=>`<div class="top"><h1>Baking diary</h1><p class="hint">${S.bakes.length?`${S.bakes.length} ${S.bakes.length===1?'bake':'bakes'} so far.`:'Every bake you finish lands here, with your photo and what to change next time.'}</p></div><div class="sec">${[...S.bakes].sort((a,b)=>b.at-a.at).map(b=>`<article class="entry">${b.img?`<div class="im">${pic(b)}</div>`:''}<h2>${esc(b.title)}</h2><p class="soft small">${day(b.at)}${b.tin?', '+esc(b.tin):''}</p><p>${starRow(b.stars)}</p>${b.note?`<p class="note" style="margin-top:8px">${esc(b.note)}</p>`:''}${rec(b.rid)?`<a class="link" href="#r/${b.rid}">Bake it again</a>`:''} <button class="link" style="margin-left:18px" data-act="delbake" data-id="${b.id}">Delete</button></article>`).join('')||`<a class="btn wide" href="#book">Pick something to bake</a>`}</div>`;
 const tool=(t,d,x)=>`<details class="tool"><summary><span><b>${t}</b><small>${d}</small></span>${ic('down')}</summary><div class="in">${x}</div></details>`;
 const fld=(l,x)=>`<label class="field"><span>${l}</span>${x}</label>`;
 const inp=(id,v)=>`<input type="number" inputmode="decimal" id="${id}" value="${v}">`;
@@ -198,7 +210,7 @@ V.edit=id=>{const r=id==='new'?(draft&&draft.id==='new'?draft:{title:'',ing:[],s
 let lock;
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 V.bake=id=>{
-  const r=rec(id);if(!r||!r.steps.length)return V.home();if(!S.bake||S.bake.id!==id){S.bake={id,step:0};save()}
+  const r=rec(id);if(!r||!r.steps.length)return V.find();if(!S.bake||S.bake.id!==id){S.bake={id,step:0};save()}
   const n=Math.min(S.bake.step,r.steps.length-1),t=metricStepIf(r.steps[n]),use=usedIn(r.steps[n],r),f=factor(r),last=n===r.steps.length-1;
   return`<div class="bake"><header><button data-act="stopbake" aria-label="Leave baking mode">${ic('x')}</button><div class="bar" role="img" aria-label="Step ${n+1} of ${r.steps.length}">${r.steps.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div><button data-act="say" aria-label="Read this step aloud">${ic('say')}</button></header>
   <div class="txt"><p class="${t.length>170?'long':''}">${esc(t)}</p>${times(t).filter(x=>x.len).map(x=>`<button class="tbtn" data-act="timer" data-m="${x.lo}">${ic('clock')}Start ${dur(x.lo)} timer</button>`).join('')}
@@ -238,6 +250,7 @@ let planEnd=0,stars=4,diaryPhoto=null,editPhoto=null;
 const starsHtml=()=>[1,2,3,4,5].map(i=>`<button type="button" class="${i<=stars?'on':''}" data-act="star" data-n="${i}" aria-label="${i} star${i>1?'s':''}" aria-pressed="${i===stars}">${ic('star')}</button>`).join('');
 function waiting(){sheet('Getting the recipe',`<div class="wait"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="#FBE4E5"/><circle cx="60" cy="60" r="36" fill="#FFD968"/><g class="spin"><path d="M60 60L92 30" stroke="#C4122F" stroke-width="8" stroke-linecap="round"/><circle cx="60" cy="60" r="9" fill="#C4122F"/></g></svg><p style="margin-top:14px">Reading the page and sorting out the ingredients. This can take up to half a minute.</p></div>`)}
 let job=0;
+function openHit(h){const own=savedAs(h.link);if(own)go('r/'+own.id);else runImport(h.link,h)}
 async function runImport(link,pin){
   const me=++job;waiting();
   try{const r=await importLink(link);if(me!==job)return;if(pin&&!r.img)r.img=pin.img;draft={...r,title:r.title||pin?.title||'Untitled recipe',id:'d'+uid()};const own=savedAs(r.src);if(own)draft=null;closeSheet();go('r/'+(own||draft).id)}
@@ -245,7 +258,7 @@ async function runImport(link,pin){
 }
 
 // ---------- actions ----------
-const cur=()=>{const [v,id]=location.hash.slice(1).split('/');return{v:v||'home',id}};
+const cur=()=>{const [v,id]=location.hash.slice(1).split('/');return{v:v||'find',id}};
 const paintCake=()=>{$('#cake').innerHTML=drawCake(S.cake);$('#cwords').innerHTML=cakeRows(S.cake);save()};
 const pickPart=(t,kind,act,sel)=>sheet(t,Object.keys(PARTS[kind]).map(k=>partRow(kind,k,act,sel.includes(k))).join(''));
 const A={
@@ -259,7 +272,7 @@ const A={
   cmake:()=>{draft={...buildCake(S.cake),art:'cake',id:'d'+uid()};go('r/'+draft.id)},
   variation:()=>{const o=rec(cur().id),root=o.root||o.id,n=S.recipes.filter(x=>x.root===root).length+2,c=structuredClone(o);Object.assign(c,{id:uid(),root,ver:'Version '+n});if(c.img?.startsWith('db:'))delete c.img;S.recipes.splice(S.recipes.indexOf(o)+1,0,c);save();closeSheet();go('edit/'+c.id);toast('Change what you want to test, then save')},
   close:()=>{job++;closeSheet()},
-  back:()=>history.length>1?history.back():go('home'),
+  back:()=>history.length>1?history.back():go('find'),
   hint:()=>{S.hint=1;save();render()},
   time:()=>sheet('Time',TIMES.map(([m,l])=>`<button class="row" data-act="settime" data-m="${m}"><h3>${l}</h3></button>`).join('')),
   settime:d=>{S.time=+d.m;save();closeSheet();render()},
@@ -270,11 +283,13 @@ const A={
   addboard:()=>sheet('Connect a Pinterest board',`<p class="soft">In Pinterest, open your board, tap Share and copy the link. The board has to be public. A link to your profile works too.</p><form data-form="board" style="margin-top:16px"><label class="field"><span>Board link</span><input type="text" inputmode="url" name="u" placeholder="https://www.pinterest.com/name/baking" autocomplete="off"></label><button class="btn wide">Connect board</button><p id="berr" role="alert" style="margin-top:12px;color:var(--cherry)"></p></form>`),
   board:d=>{S.bi=+d.i;save();render()},
   rmboard:()=>{S.boards.splice(S.bi||0,1);S.bi=0;save();render()},
-  hit:d=>{const h=look.hits[d.i],own=savedAs(h.link);if(own)return go('r/'+own.id);runImport(h.link,h)},
+  hit:d=>openHit(look.hits[d.i]),
+  brow:d=>openHit(themed[theme].list[d.i]),
+  theme:d=>{theme=+d.i;$$('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===theme));$('#browse').innerHTML=browseHtml();loadBrowse()},
+  clear:()=>{look={...look,q:'',hits:[],left:0,job:look.job+1};render()},
   pinterest:()=>{away=1},
   pin:d=>{const p=curPins[d.i];runImport('https://www.pinterest.com/pin/'+p.id+'/',p)},
-  idea:async d=>{const me=++job;waiting();try{const j=await(await fetch('https://www.themealdb.com/api/json/v1/1/lookup.php?i='+encodeURIComponent(ideas[d.i].id))).json();if(me!==job)return;draft={...fromMeal(j.meals[0]),id:'d'+uid()};closeSheet();go('r/'+draft.id)}catch{if(me===job)sheet('That didn’t work','<p>The recipe couldn’t be loaded. Check your connection and try again.</p>')}},
-  pasteclip:async()=>{try{const t=await navigator.clipboard.readText();if(/https?:\/\//.test(t))runImport(t);else toast('Copy the pin’s link first')}catch{go('find');toast('Paste the link in the box')}},
+  pasteclip:async()=>{try{const t=await navigator.clipboard.readText();if(/https?:\/\//.test(t))runImport(t);else toast('Copy the pin’s link first')}catch{go('find');toast('Paste the link in the search box')}},
   keep:()=>{const r=draft;S.recipes.unshift(r);draft=null;save();navigator.storage?.persist?.();render();toast('Saved. It’s in Recipes')},
   more:()=>sheet(rec(cur().id).title,`<button class="row" data-act="variation"><div><h3>Try a variation</h3><p class="small soft">Makes a copy to change. Crumb shows what differs.</p></div></button><button class="row" data-act="edit"><h3>Edit recipe</h3></button><button class="row" data-act="share"><h3>Share recipe</h3></button><button class="row" data-act="del"><h3 style="color:var(--cherry)">Delete recipe</h3></button>`),
   edit:()=>{closeSheet();const r=rec(cur().id);go('edit/'+r.id)},
@@ -295,9 +310,9 @@ const A={
   plan:()=>{planEnd=0;planSheet(rec(cur().id))},
   next:()=>{S.bake.step++;save();speechSynthesis?.cancel();render()},
   prev:()=>{S.bake.step=Math.max(0,S.bake.step-1);save();speechSynthesis?.cancel();render()},
-  stopbake:()=>sheet('Leave baking mode?','<p>Your step and timers are kept, so you can pick it up again from the home page.</p><button class="btn wide" style="margin-top:18px" data-act="leave">Come back later</button><button class="link" style="width:100%;justify-content:center;margin-top:8px" data-act="quit">Stop this bake</button>'),
-  leave:()=>{closeSheet();go('home')},
-  quit:()=>{S.bake=null;S.timers=[];save();closeSheet();go('home')},
+  stopbake:()=>sheet('Leave baking mode?','<p>Your step and timers are kept, so you can pick it up again from the first page.</p><button class="btn wide" style="margin-top:18px" data-act="leave">Come back later</button><button class="link" style="width:100%;justify-content:center;margin-top:8px" data-act="quit">Stop this bake</button>'),
+  leave:()=>{closeSheet();go('find')},
+  quit:()=>{S.bake=null;S.timers=[];save();closeSheet();go('find')},
   say:()=>{const r=rec(cur().id),t=metricStepIf(r.steps[S.bake.step]);if(!window.speechSynthesis)return toast('This phone can’t read aloud');speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/°C/g,'degrees').replace(/(\d)–(\d)/g,'$1 to $2'));u.lang=/\b(het|een|voeg|oven op)\b/i.test(t)?'nl-NL':'en-GB';u.rate=.95;speechSynthesis.speak(u)},
   timer:d=>{audio();const r=rec(cur().id);S.timers.push({id:uid(),end:Date.now()+d.m*6e4,label:`${r.title}, step ${d.n||S.bake.step+1}`});save();paintTimers();toast('Keep Crumb open to hear the timer')},
   tstop:d=>{S.timers=S.timers.filter(t=>t.id!==d.id);save();paintTimers()},
@@ -315,8 +330,7 @@ $('#sheet').addEventListener('cancel',()=>job++);
 let away=0;
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=f.dataset.form;
-  if(k==='pinsearch'){const q=d.q.trim();if(!q)return $('[name=q]').focus();document.activeElement?.blur();if(/^https?:\/\//.test(q))return runImport(q);searchAll(q)}
-  if(k==='link')runImport(d.u);
+  if(k==='pinsearch'){const q=d.q.trim();if(!q)return look.q?A.clear():$('[name=q]').focus();document.activeElement?.blur();if(/https?:\/\/\S/.test(q)||/^(www\.|pin\.it\/|([\w-]+\.)?pinterest\.)\S+$/i.test(q))return runImport(/https?:/.test(q)?q:'https://'+q);searchAll(q)}
   if(k==='board'){const er=$('#berr'),b=$('.btn',f);let u=safeUrl((d.u.match(/https?:\/\/\S+/)||[/pinterest\./.test(d.u)?'https://'+d.u.trim():''])[0]);b.disabled=true;er.textContent='';b.textContent='Connecting…';
     try{if(!u||!/^(.+\.)?(pinterest\.[a-z.]+|pin\.it)$/.test(new URL(u).hostname))throw 0;u=await resolvePin(u);const r=await boardPins(u);S.boards.push({url:u,name:r.name});S.bi=S.boards.length-1;save();closeSheet();render()}catch{er.textContent='That board couldn’t be opened. Check that the link is a Pinterest board and that it isn’t secret.';b.disabled=false;b.textContent='Connect board'}}
   if(k==='tin'){const r=rec(cur().id),a=+d.a,b=+d.b||a;r.tin=d.s==='round'?{s:'round',a}:{s:'rect',a:Math.max(a,b),b:Math.min(a,b)};delete r.mine;delete r.mult;delete r.high;save();closeSheet();render(1)}
@@ -361,11 +375,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)return;pain
 
 // ---------- drawing the page ----------
 function render(keep){
-  let{v,id}=cur();if(!V[v]||v==='r'&&!rec(id)||v==='bake'&&!rec(id)?.steps.length)v=v==='r'?'book':'home';
+  let{v,id}=cur();if(!V[v]||v==='r'&&!rec(id)||v==='bake'&&!rec(id)?.steps.length)v=v==='r'?'book':'find';
   const y=scrollY;document.body.className=v==='bake'?'baking':'';
   if(v!=='edit')editPhoto=null;
   $('#app').innerHTML=V[v](id);document.body.classList.toggle('has-start',!!$('.start'));
-  $('#nav').innerHTML=[['home','Create'],['find','Find'],['book','Recipes'],['diary','Diary'],['help','Tools']].map(([k,l])=>`<a href="#${k}" ${k===v||k==='book'&&(v==='r'||v==='edit')?'aria-current="page"':''}>${ic(k)}${l}</a>`).join('');
+  $('#nav').innerHTML=[['find','Find'],['book','Recipes'],['home','Create'],['diary','Diary'],['help','Tools']].map(([k,l])=>`<a href="#${k}" ${k===v||k==='book'&&(v==='r'||v==='edit')?'aria-current="page"':''}>${ic(k==='home'?'cake':k)}${l}</a>`).join('');
   hydrate();scrollTo(0,keep?y:0);
   if(v==='find')loadFind();if(v==='help')conv();
   if(v==='bake'||v==='r')wake();else{lock?.release?.();lock=null;window.speechSynthesis?.cancel()}
