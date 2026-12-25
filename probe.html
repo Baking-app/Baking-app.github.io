@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>probe</title><pre id="o" style="white-space:pre-wrap;font-size:11px">running</pre><script src="data.js"></script><script src="kitchen.js?p=3"></script><script>
+const g=async(u)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(u,{signal:c.signal});const x=await r.text();return[r.status,x.length,x]}catch(e){return[String(e).slice(0,20),0,'']}finally{clearTimeout(t)}};
+(async()=>{const out=await Promise.all([...SITES,...WORLD].filter(s=>!/wikibooks/.test(s[1])).map(async([n,h])=>{
+ const [st,len,x]=await g(`https://${h}/wp-json/wp/v2/posts?search=cake&per_page=4&orderby=relevance&_fields=id,title,link,content,yoast_head_json.schema`);let j=[];try{j=JSON.parse(x)}catch{}
+ let res=[];for(const p of j){const c=p.content?.rendered||'',d=new DOMParser().parseFromString(c,'text/html'),q=s=>d.querySelector(s)?.textContent.trim();
+  const y=JSON.stringify(p.yoast_head_json||{}),ya=y.match(/aggregateRating.{0,120}/);
+  res.push((q('.wprm-recipe-rating-average')?'W'+q('.wprm-recipe-rating-average')+'/'+q('.wprm-recipe-rating-count'):'')+(d.querySelector('.tasty-recipes-rating-label,.tasty-recipes-rating')?'T'+(q('.tasty-recipes-rating-label')||'').replace(/\s+/g,' ').slice(0,40):'')+(d.querySelector('[data-average],[data-rating],[class*=rating]')&&!q('.wprm-recipe-rating-average')?'?'+(d.querySelector('[class*=rating]')?.className||'').slice(0,30):'')+(ya?'Y'+ya[0].replace(/[^\d.:a-zA-Z]/g,'').slice(15,70):'')||'-')}
+ let cm='';if(j[0]){const [s2,l2,x2]=await g(`https://${h}/wp-json/wp/v2/comments?post=${j[0].id}&per_page=5&_fields=content,author_name,date,parent,meta,wprm_rating`);let k=[];try{k=JSON.parse(x2)}catch{};cm=s2+':'+(k.length??'x')+(k[0]?' '+JSON.stringify(k.map(z=>Object.keys(z).filter(q=>!['content','author_name','date','parent'].includes(q)))[0])+(/rating|star/i.test(x2)?'STARS '+(x2.match(/.{30}(rating|star).{50}/i)||[''])[0]:''):'')}
+ return `${n} ${st} ${Math.round(len/1024)}K | ${res.join(' , ')} | C ${cm}`}));
+o.textContent=out.join('\n')+'\nDONE'})()
+</script>
