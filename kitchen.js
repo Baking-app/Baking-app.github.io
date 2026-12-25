@@ -113,7 +113,7 @@ function usedIn(step,r){
 // ---------- importing ----------
 const safeUrl=u=>{try{const x=new URL(String(u).trim());return /^https?:$/.test(x.protocol)?x.href:''}catch{return ''}};
 const plain=h=>{const d=new DOMParser().parseFromString(String(h??'').replace(/<br\s*\/?>|<\/p>|<\/li>/gi,'\n'),'text/html');return d.body.textContent.replace(/[ \t\u00a0]+/g,' ').trim()};
-const unmd=s=>s.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/(\S)\[(?=[^\]]*\]\()/g,'$1 [').replace(/\(\s\[/g,'([').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/(\S)(\*\*|__)(?=\w)/g,'$1 ').replace(/\*\*|__|(?<!\w)_|_(?!\w)|`/g,'').replace(/^\s*#+\s*/,'').replace(/\\/g,'').replace(/\s+/g,' ').trim();
+const unmd=s=>s.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/(\S)\[(?=[^\]]*\]\()/g,'$1 [').replace(/\(\s\[/g,'([').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/(\S)(\*\*|__)(?=\w)/g,'$1 ').replace(/\*\*|__|(?<!\w)_|_(?!\w)|`/g,'').replace(/^\s*#+\s*/,'').replace(/\\/g,'').replace(/([a-z])\(/gi,'$1 (').replace(/\s+/g,' ').trim();
 // "1 large egg + 1 egg yolk" → two lines, so both scale
 const splitPlus=l=>l.split(/\s*(?:\+|\bplus\b)\s*(?=\d|[½¼¾⅓⅔])/i).map(x=>x.trim().replace(/(\w)\*+$/,'$1')).filter(Boolean);
 async function getPage(url,html){
