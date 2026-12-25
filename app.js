@@ -123,9 +123,9 @@ function browseHtml(){const t=themed[theme];if(t?.list.length)return cards(t.lis
 function loadBrowse(){
   const n=theme;if(themed[n]&&(themed[n].list.length||themed[n].left))return;const t=themed[n]={list:[],left:SITES.length};let all=[];
   // wait for all sites, but no longer than 2.5 seconds, so pictures don't jump around
-  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,13);if(t.list.length>1&&t.list.length%2===0)t.list.pop();if(theme===n&&$('#browse')&&(t.list.length||!t.left))$('#browse').innerHTML=browseHtml()};
+  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,9);if(t.list.length>1&&t.list.length%2===0)t.list.pop();if(theme===n&&$('#browse')&&(t.list.length||!t.left))$('#browse').innerHTML=browseHtml()};
   const tm=setTimeout(()=>{if(all.length>5)show()},2500);
-  SITES.forEach(s=>searchSite(s,THEMES[n][1],THEMES[n][2]?'relevance':'date',true).then(h=>all.push(...h.filter(x=>!/^(how|what|why)\b|\btips\b|\bguide\b|\bvs\b|round-?up|to bake\b|gathering|\bpudding\b|\b(ice cream|pancakes?)\b/i.test(x.title)).map((x,i,o)=>({...x,i:(i+Math.floor(Date.now()/864e5))%o.length}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
+  SITES.forEach(s=>searchSite(s,THEMES[n][1],THEMES[n][2]?'relevance':'date',true).then(h=>all.push(...h.filter(x=>!/^(how|what|why)\b|\btips\b|\bguide\b|\bvs\b|round-?up|to bake\b|gathering|workshop|casserole|french toast|chicken|beef|\bham\b|bacon|garlic|\bpudding\b|\b(ice cream|pancakes?)\b/i.test(x.title)).map((x,i,o)=>({...x,i:(i+Math.floor(Date.now()/864e5))%o.length}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
 }
 const savedAs=u=>u&&S.recipes.find(r=>r.src===u);
 const grid=(a,act)=>`<div class="pins">${a.map((p,i)=>`<button data-act="${act}" data-i="${i}"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(p.title||'Untitled pin')}</b>${p.site?`<span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span>`:''}</button>`).join('')}</div>`;
