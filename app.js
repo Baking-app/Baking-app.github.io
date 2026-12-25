@@ -94,16 +94,26 @@ V.home=()=>{
   ${isIOS&&!standalone&&!S.hint?`<div class="sec"><div class="note" style="margin:0"><h3>Put Crumb on your home screen first</h3><p>Tap Safari’s Share button, then “Add to Home Screen”. The home screen app keeps its own recipes, so start saving there and not here.</p><button class="link" data-act="hint">Got it</button></div></div>`:''}`;
 };
 const partRow=(kind,k,act,on)=>{const p=PARTS[kind][k];return`<button class="row" data-act="${act}" data-k="${k}" aria-pressed="${on}"><span class="dot" style="background:${p.col||'transparent'}"></span><div><h3>${esc(p.name)}</h3><p class="small soft">${p.tip}</p></div>${on?ic('check'):''}</button>`};
-let ideas=null;
+let ideas=null,look={q:'',hits:[],left:0,failed:0,job:0};
+function foundHtml(){
+  const{q,hits,left,failed}=look;if(!q)return'';
+  const mine=S.recipes.filter(r=>r.title.toLowerCase().includes(stem(q))).slice(0,3);
+  return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}<h2>Results for “${esc(q)}”</h2>${hits.length?grid(hits,'hit'):left?'':`<p class="soft" style="margin-bottom:12px">${failed===SITES.length?'The search needs an internet connection. Check it and try again.':'Nothing found. Try a shorter or English search word.'}</p>`}${left?'<p class="soft">Searching baking sites…</p>':''}<a class="btn alt wide" style="margin-top:6px" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe'))}">Search on Pinterest</a><p class="small soft" style="margin-top:8px">Found a pin you like? Copy its link and paste it above.</p></div>`;
+}
+function searchAll(q){
+  const job=look.job+1;look={q,hits:[],left:SITES.length,failed:0,job};
+  const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
+  let t;SITES.forEach(s=>searchSite(s,q).then(h=>{if(look.job!==job)return;look.hits=[...look.hits,...h].sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,40)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;clearTimeout(t);if(look.left)t=setTimeout(paint,350);else paint()}));
+}
 V.find=()=>`<div class="top"><h1>Find a recipe</h1>
-  <form data-form="pinsearch" class="join" style="margin-top:18px"><input type="search" name="q" placeholder="Lemon cheesecake" aria-label="What do you want to bake?" enterkeyhint="search"><button class="btn">Search</button></form>
-  <p class="hint small">Opens Pinterest. When you like a pin, tap Share, copy the link and come back here.</p>
-  <form data-form="link" class="join" style="margin-top:20px"><input type="text" inputmode="url" name="u" placeholder="Paste a pin or recipe link" aria-label="Pin or recipe link" autocomplete="off"><button class="btn">Get recipe</button></form>
+  <form data-form="pinsearch" class="join" style="margin-top:18px"><input type="search" name="q" value="${esc(look.q)}" placeholder="Search recipes" aria-label="What do you want to bake?" enterkeyhint="search"><button class="btn">Search</button></form>
+  <form data-form="link" class="join" style="margin-top:10px"><input type="text" inputmode="url" name="u" placeholder="Paste a pin or recipe link" aria-label="Pin or recipe link" autocomplete="off"><button class="btn">Get recipe</button></form>
   </div>
+  <div id="found">${foundHtml()}</div>
   <div class="sec"><h2>From your Pinterest</h2>${S.boards.length?`<div class="scroll">${S.boards.map((b,i)=>`<button class="chip" data-act="board" data-i="${i}" aria-pressed="${i===(S.bi||0)}">${esc(b.name)}</button>`).join('')}<button class="chip" data-act="addboard">Add a board</button></div><div id="pins" style="margin-top:14px"><p class="soft">Loading your pins…</p></div>`:`<p class="soft">Connect a public board and your saved pins show up here. Tap one to get the actual recipe.</p><button class="btn alt" style="margin-top:14px" data-act="addboard">Connect a board</button>`}</div>
   <div class="sec"><h2>Ideas for today</h2><div id="ideas"><p class="soft">Loading ideas…</p></div></div>
   <div class="sec"><button class="link" data-act="new">Write or paste a recipe yourself</button></div>`;
-const grid=(a,act)=>`<div class="pins">${a.map((p,i)=>`<button data-act="${act}" data-i="${i}"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(p.title||'Untitled pin')}</b></button>`).join('')}</div>`;
+const grid=(a,act)=>`<div class="pins">${a.map((p,i)=>`<button data-act="${act}" data-i="${i}"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(p.title||'Untitled pin')}</b>${p.site?`<span class="small soft">${esc(p.site)}</span>`:''}</button>`).join('')}</div>`;
 let curPins=[];
 async function loadFind(){
   if(S.boards.length){const b=S.boards[S.bi||0]||S.boards[0];try{const d=await boardPins(b.url);curPins=d.pins;if($('#pins'))$('#pins').innerHTML=(d.pins.length?grid(d.pins,'pin'):'<p class="soft">This board has no pins yet.</p>')+`<button class="link" data-act="rmboard">Disconnect this board</button>`}catch{if($('#pins'))$('#pins').innerHTML=`<p class="soft">Couldn’t load this board. Check your connection and that the board is still public.</p><button class="link" data-act="rmboard">Disconnect this board</button>`}}
@@ -254,6 +264,8 @@ const A={
   addboard:()=>sheet('Connect a Pinterest board',`<p class="soft">In Pinterest, open your board, tap Share and copy the link. The board has to be public. A link to your profile works too.</p><form data-form="board" style="margin-top:16px"><label class="field"><span>Board link</span><input type="text" inputmode="url" name="u" placeholder="https://www.pinterest.com/name/baking" autocomplete="off"></label><button class="btn wide">Connect board</button><p id="berr" role="alert" style="margin-top:12px;color:var(--cherry)"></p></form>`),
   board:d=>{S.bi=+d.i;save();render()},
   rmboard:()=>{S.boards.splice(S.bi||0,1);S.bi=0;save();render()},
+  hit:d=>{const h=look.hits[d.i];runImport(h.link,h)},
+  pinterest:()=>{away=1},
   pin:d=>{const p=curPins[d.i];runImport('https://www.pinterest.com/pin/'+p.id+'/',p)},
   idea:async d=>{const me=++job;waiting();try{const j=await(await fetch('https://www.themealdb.com/api/json/v1/1/lookup.php?i='+encodeURIComponent(ideas[d.i].id))).json();if(me!==job)return;draft={...fromMeal(j.meals[0]),id:'d'+uid()};closeSheet();go('r/'+draft.id)}catch{if(me===job)sheet('That didn’t work','<p>The recipe couldn’t be loaded. Check your connection and try again.</p>')}},
   pasteclip:async()=>{try{const t=await navigator.clipboard.readText();if(/https?:\/\//.test(t))runImport(t);else toast('Copy the pin’s link first')}catch{go('find');toast('Paste the link in the box')}},
@@ -298,7 +310,7 @@ $('#sheet').addEventListener('cancel',()=>job++);
 let away=0;
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f)),k=f.dataset.form;
-  if(k==='pinsearch'){if(!d.q.trim())return;away=1;window.open('https://www.pinterest.com/search/pins/?q='+encodeURIComponent(d.q.trim()+(/recipe|recept/i.test(d.q)?'':' recipe')),'_blank','noopener')}
+  if(k==='pinsearch'){const q=d.q.trim();if(!q)return $('[name=q]').focus();document.activeElement?.blur();if(/^https?:\/\//.test(q))return runImport(q);searchAll(q)}
   if(k==='link')runImport(d.u);
   if(k==='board'){const er=$('#berr'),b=$('.btn',f);let u=safeUrl((d.u.match(/https?:\/\/\S+/)||[/pinterest\./.test(d.u)?'https://'+d.u.trim():''])[0]);b.disabled=true;er.textContent='';b.textContent='Connecting…';
     try{if(!u||!/^(.+\.)?(pinterest\.[a-z.]+|pin\.it)$/.test(new URL(u).hostname))throw 0;u=await resolvePin(u);const r=await boardPins(u);S.boards.push({url:u,name:r.name});S.bi=S.boards.length-1;save();closeSheet();render()}catch{er.textContent='That board couldn’t be opened. Check that the link is a Pinterest board and that it isn’t secret.';b.disabled=false;b.textContent='Connect board'}}
