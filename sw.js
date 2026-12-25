@@ -1,6 +1,6 @@
 // When files change, raise the number in ?v= here and in index.html so phones fetch the new ones.
 // Always prefer the newest version online; fall back to the saved copy when there is no connection.
-const C='crumb-v16',SHELL=['./','style.css?v=16','data.js?v=16','kitchen.js?v=16','app.js?v=16','fonts/gabarito.woff2','fonts/figtree.woff2','icons/180.png','manifest.webmanifest'];
+const C='crumb-v17',SHELL=['./','style.css?v=17','data.js?v=17','kitchen.js?v=17','app.js?v=17','fonts/gabarito.woff2','fonts/figtree.woff2','icons/180.png','manifest.webmanifest'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

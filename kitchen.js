@@ -109,7 +109,7 @@ const stepMins=t=>{const x=times(t);return x.length?Math.round(x.reduce((s,y)=>s
 const totalMins=r=>r.mins||r.steps.reduce((s,x)=>s+stepMins(x),0);
 const dur=m=>{m=Math.round(m);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' hr'+(r?' '+r+' min':'')};
 // American step text → Celsius and cm
-const metricStep=t=>t.replace(/(\d{3})\s*°?\s*F(?:ahrenheit)?\b\s*[(/]\s*(\d{2,3})\s*°?\s*C\)?/g,'$2 °C').replace(/(\d{3})\s*(?:°|º|degrees)\s*F(?:ahrenheit)?\b/gi,(_,f)=>Math.round((f-32)/1.8/5)*5+' °C').replace(new RegExp('('+NUM+')(?:\\s*-?\\s*inch(?:es)?\\b|″|”)','gi'),(_,n)=>Math.max(.5,Math.round(num(n)*2.54*(num(n)<2?2:1))/(num(n)<2?2:1))+' cm');
+const metricStep=t=>t.replace(/[˚º]/g,'°').replace(/(\d{3})\s*°?\s*F(?:ahrenheit)?\b\s*[(/]\s*(\d{2,3})\s*°?\s*C\)?/g,'$2 °C').replace(/(\d{3})\s*(?:°|º|degrees)\s*F(?:ahrenheit)?\b/gi,(_,f)=>Math.round((f-32)/1.8/5)*5+' °C').replace(new RegExp('('+NUM+')(?:\\s*-?\\s*inch(?:es)?\\b|″|”)','gi'),(_,n)=>Math.max(.5,Math.round(num(n)*2.54*(num(n)<2?2:1))/(num(n)<2?2:1))+' cm');
 // Which ingredients does this step use?
 function usedIn(step,r){
   const s=step.replace(/(butter|grease|flour)\s+(the|a|your)\s+\w*\s*(tin|pan|dish|surface)/gi,'').replace(/(lightly )?floured/gi,'').replace(/looks? like breadcrumbs/gi,'');
@@ -205,7 +205,7 @@ function fromCard(html){
   const tx=e=>(e?e.textContent:'').replace(/\s+/g,' ').replace(/\s+([,.;:)])/g,'$1').replace(/\(\s+/g,'(').trim();
   d.querySelectorAll('.wprm-recipe-ingredient-notes').forEach(e=>{const t=e.textContent.trim();if(t&&!/^[(,]/.test(t))e.textContent='('+t+')'});
   const box=(...s)=>s.map(x=>d.querySelector(x)).find(Boolean);
-  const list=(b,item,head)=>b?[...b.querySelectorAll(item+','+head)].filter(e=>!e.parentElement.closest(item)).map(e=>e.matches(item)?tx(e):tx(e)&&tx(e).length<60&&!/^(ingredients|instructions|method|directions)$/i.test(tx(e))?tx(e).replace(/:$/,'')+':':'').filter(Boolean):[];
+  const list=(b,item,head)=>b?[...b.querySelectorAll(item+','+head)].filter(e=>!e.parentElement.closest(item)).map(e=>e.matches(item)?tx(e):tx(e)&&tx(e).length<60&&!/^(ingredients|instructions|method|directions):?$/i.test(tx(e))?tx(e).replace(/:$/,'')+':':'').filter(Boolean):[];
   let ing=[],steps=[],time='',makes='';
   const w=box('.wprm-recipe-ingredients-container');
   if(w){const c=w.closest('.wprm-recipe')||d;ing=list(w,'.wprm-recipe-ingredient','.wprm-recipe-group-name');steps=[...(c.querySelector('.wprm-recipe-instructions-container')||d).querySelectorAll('.wprm-recipe-instruction-text')].map(tx);
