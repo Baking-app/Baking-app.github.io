@@ -1,7 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><title>probe</title><pre id="o">running</pre><script src="data.js"></script><script src="kitchen.js?p=2"></script><script>
-const Q=(new URLSearchParams(location.search).get('q')||'pandan').split(',');
-(async()=>{let out=[];for(const q of Q){const t=Date.now(),r=await Promise.allSettled([...SITES,...WORLD].map(s=>searchSite(s,english(q),'relevance',false,true)));const a=r.flatMap(x=>x.value||[]).sort((x,y)=>y.score-x.score||x.i-y.i),g=a.filter(x=>x.score===1);
-const im=await Promise.all((g.length?g:a).slice(0,4).map(async h=>{const f=await fromSite(h.link);return h.title.slice(0,40)+' ['+h.site+'] '+(f?f.ing.length+'/'+f.steps.length:'none')}));
-out.push(q+': '+g.length+' title, '+(a.length-g.length)+' other, failed '+r.filter(x=>x.status!=='fulfilled').length+', '+(Date.now()-t)+'ms\n   '+im.join('\n   '));o.textContent=out.join('\n')}
-const w=(await wikiSearch('W','pandan'));const f=w[0]&&await fromSite(w[0].link);out.push('WIKI '+w.map(x=>x.title).join('; ')+' '+JSON.stringify(f)?.slice(0,500));o.textContent=out.join('\n')+'\nDONE'})()
-</script>
