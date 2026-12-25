@@ -175,7 +175,7 @@ async function boardPins(url){
 async function readRecipe(url){
   const [h,m]=await Promise.allSettled([getPage(url,true),getPage(url,false)]);
   const a=h.status==='fulfilled'?fromLD(h.value):null;if(a&&a.ing.length)return a;
-  if(m.status==='fulfilled'){const b=fromText(m.value);if(!/just a moment|access denied/i.test(b.title))return b}
+  if(m.status==='fulfilled'){const b=fromText(m.value);if(!/just a moment|access denied/i.test(b.title)&&b.ing.filter(x=>parseIng(x).k).length>1)return b;if(!/just a moment|access denied/i.test(b.title))return{title:b.title,img:b.img,ing:[],steps:[]}}
   return{title:'',img:'',ing:[],steps:[]};
 }
 async function importLink(input){
