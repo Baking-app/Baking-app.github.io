@@ -26,7 +26,7 @@ function art(k){
   return`<svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${m[k]||m.bowl}</svg>`;
 }
 const guessArt=t=>[['croissant',/croissant/i],['macaron',/macaron/i],['cookies',/cookie|biscuit|koek(je|jes)\b/i],['cupcakes',/cupcake|muffin/i],['rolls',/roll|bun\b/i],['square',/brownie|blondie|bar\b|bars\b/i],['loaf',/loaf|banana bread|bananenbrood|\bcake$/i],['bread',/bread|brood|focaccia/i],['pie',/pie|tart|taart|crumble/i],['scones',/scone/i]].find(x=>x[1].test(t))?.[0]||'bowl';
-const pic=r=>r.img?(r.img.startsWith('db:')?`<img data-db="${esc(r.img.slice(3))}" alt="">`:`<img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-art="${esc(r.art||guessArt(r.title))}">`):art(r.art||guessArt(r.title));
+const pic=r=>r.img?(r.img.startsWith('db:')?`<img data-db="${esc(r.img.slice(3))}" alt="">`:`<img src="${esc(r.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-art="${esc(r.art||guessArt(r.title))}">`):r.cake?drawCake(r.cake):art(r.art||guessArt(r.title));
 
 // ---------- storage: everything lives on this device ----------
 let db,S;const photos=new Map();
@@ -80,9 +80,10 @@ function drawCake(c){
   const k=9,W=c.a*k,H=cakeHeight(c)*k,x=170-W/2,bot=168,cov=PARTS.cover[c.cover],t=cov.col?5:0,b=PARTS.base[c.base].col;let y=bot,o='';
   for(let i=0;i<c.n;i++){const h=2.2*k;y-=h;o+=`<rect x="${x}" y="${y}" width="${W}" height="${h+.5}" fill="${b}"/>`;for(let q=0;q<W/11;q++)o+=`<circle cx="${x+5+(q*37+i*13)%(W-10)}" cy="${y+4+(q*7+i*5)%(h-7)}" r="1.300" fill="#fff" opacity=".28"/>`;if(i<c.n-1){const f=PARTS.fill[c.fills[i%c.fills.length]];y-=.8*k;o+=`<rect x="${x}" y="${y}" width="${W}" height="${.8*k+.5}" fill="${f.col}"/>`}}
   const cover=t?`<path d="M${x-t} ${bot}V${y-t+4}q0-4 4-4H${x+W+t-4}q4 0 4 4V${bot}z" fill="${cov.col}" stroke="#7D0B1E" stroke-width="${c.cover==='mirror'?1.5:0}"/>`:'';
-  return`<svg viewBox="0 0 340 200" role="img" aria-label="Your cake in cross-section">${cover}${o}<path d="M${x-22} ${bot+3}h${W+44}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M158 ${bot+5}h24l5 23h-34z" fill="#fff"/></svg>`;
+  return`<svg viewBox="0 ${Math.min(70,y-18)} 340 ${200-Math.min(70,y-18)}" role="img" aria-label="Your cake in cross-section">${cover}${o}<path d="M${x-22} ${bot+3}h${W+44}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M158 ${bot+5}h24l5 23h-34z" fill="#fff"/></svg>`;
 }
-const cakeWords=c=>{const s=(act,t)=>`<span role="button" tabindex="0" data-act="${act}">${esc(t)}</span>`;return`${s('csize',c.a+' cm')}, ${s('csize',c.n+' layers')} of ${s('cbase',PARTS.base[c.base].name.toLowerCase())}, filled with ${s('cfill',c.fills.map(k=>PARTS.fill[k].name.toLowerCase()).join(' and '))}, finished with ${s('ccover',c.cover==='none'?'nothing':PARTS.cover[c.cover].name.toLowerCase())}.`};
+const lc=t=>t.startsWith('Swiss')?t:t.toLowerCase();
+const cakeWords=c=>{const s=(act,t)=>`<span role="button" tabindex="0" data-act="${act}">${esc(t)}</span>`;return`${s('csize',c.a+' cm')}, ${s('csize',c.n+' layers')} of ${s('cbase',PARTS.base[c.base].name.toLowerCase())}, filled with ${s('cfill',c.fills.map(k=>PARTS.fill[k].name.toLowerCase()).join(' and '))}, finished with ${s('ccover',c.cover==='none'?'nothing':lc(PARTS.cover[c.cover].name))}.`};
 V.home=()=>{
   const h=S.have.map(k=>ING.find(i=>i.key===k)?.label).filter(Boolean),m=matches(),b=S.bake&&rec(S.bake.id);
   const list=h.length?(h.length>3?h.slice(0,3).join(', ')+` and ${h.length-3} more`:h.length>1?h.slice(0,-1).join(', ')+' and '+h[h.length-1]:h[0]):'an empty cupboard';
@@ -115,7 +116,7 @@ V.book=()=>`<div class="top"><h1>Your recipes</h1><input type="search" id="q" st
 V.diary=()=>`<div class="top"><h1>Baking diary</h1><p class="hint">${S.bakes.length?`${S.bakes.length} ${S.bakes.length===1?'bake':'bakes'} so far.`:'Every bake you finish lands here, with your photo and what to change next time.'}</p></div><div class="sec">${[...S.bakes].sort((a,b)=>b.at-a.at).map(b=>`<article class="entry">${b.img?`<div class="im">${pic(b)}</div>`:''}<h2>${esc(b.title)}</h2><p class="soft small">${day(b.at)}${b.tin?', '+esc(b.tin):''}</p><p>${starRow(b.stars)}</p>${b.note?`<p class="note" style="margin-top:8px">${esc(b.note)}</p>`:''}${rec(b.rid)?`<a class="link" href="#r/${b.rid}">Bake it again</a>`:''} <button class="link" style="margin-left:18px" data-act="delbake" data-id="${b.id}">Delete</button></article>`).join('')||`<a class="btn wide" href="#home">Pick something to bake</a>`}</div>`;
 V.help=()=>`<div class="top"><h1>Bench tools</h1></div>
   <div class="sec"><h2>Water temperature for dough</h2><div class="three">${[['dd','Dough you want',24],['df','Flour',20],['dr','Room',20],['dx','Mixer warms it by',12],['dp','Starter, if used','']].map(([i,l,v])=>`<label class="field"><span>${l}</span><input type="number" inputmode="decimal" id="${i}" value="${v}"></label>`).join('')}</div><p class="big" id="do"></p><p class="small soft" id="dn"></p></div>
-  <div class="sec"><h2>Ganache</h2><div class="join"><input type="number" id="gw" value="500" inputmode="numeric" aria-label="Total grams" style="flex:0 0 92px"><select id="gc" aria-label="Chocolate"><option value="dark">dark</option><option value="milk">milk</option><option value="white">white</option></select><select id="gu" aria-label="Used for"><option value="glaze">glaze or coat</option><option value="filling">firm filling</option><option value="whipped">whipped</option></select></div><p class="big" id="go"></p><p class="small soft">Total grams, split into chocolate and cream.</p></div>
+  <div class="sec"><h2>Ganache</h2><div class="join"><input type="number" id="gw" value="500" inputmode="numeric" aria-label="Total grams" style="flex:0 0 92px"><select id="gc" aria-label="Chocolate"><option value="dark">dark</option><option value="milk">milk</option><option value="white">white</option></select><select id="gu" aria-label="Used for"><option value="glaze">coating</option><option value="filling">firm filling</option><option value="whipped">whipped</option></select></div><p class="big" id="go"></p><p class="small soft" id="gn"></p></div>
   <div class="sec"><h2>Yeast</h2><div class="join"><input type="number" id="yq" value="21" inputmode="decimal" aria-label="Grams" style="flex:0 0 92px"><select id="yt" aria-label="Kind"><option value="1">g fresh yeast</option><option value=".4">g active dry yeast</option><option value=".33">g instant yeast</option></select></div><p class="big" id="yo"></p></div>
   <div class="sec"><h2>Temperatures</h2>${TEMPS.map(([t,l])=>`<details><summary>${t}${ic('down')}</summary><dl class="in temps">${l.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></details>`).join('')}</div>
   <div class="sec"><h2>Something’s off</h2>${FIXES.map(([t,c,r])=>`<details><summary>${t}${ic('down')}</summary><div class="in"><ul>${c.map(x=>`<li>${x}</li>`).join('')}</ul><div class="rescue"><b>Rescue it</b><br>${r}</div></div></details>`).join('')}</div>
@@ -125,7 +126,7 @@ V.help=()=>`<div class="top"><h1>Bench tools</h1></div>
 function conv(){
   const val=i=>$('#'+i).value===''?null:+$('#'+i).value,p=val('dp'),w=Math.round(val('dd')*(p===null?3:4)-val('df')-val('dr')-val('dx')-(p||0));
   $('#do').textContent=w+' °C';$('#dn').textContent=w<2?'Colder than tap water can get. Swap part of the water for ice, or chill the flour.':w>40?'Too hot for yeast. Warm the flour or the bowl instead.':'By hand, count 2–4 °C of warming. A mixer adds roughly 10–14 °C.';
-  const x=GANACHE[$('#gc').value][$('#gu').value],g=val('gw')||0;$('#go').textContent=`${Math.round(g*x/(1+x))} g + ${Math.round(g/(1+x))} g`;
+  const x=GANACHE[$('#gc').value][$('#gu').value],g=val('gw')||0;$('#go').textContent=`${Math.round(g*x/(1+x))} g + ${Math.round(g/(1+x))} g`;$('#gn').textContent=`Chocolate first, then cream. That is ${+x.toFixed(1)} to 1.`;
   const fr=(val('yq')||0)/$('#yt').value,y=n=>+n.toFixed(1)+' g';$('#yo').innerHTML=[['1','fresh',1],['.4','active dry',.4],['.33','instant',.33]].filter(z=>z[0]!==$('#yt').value).map(z=>`${y(fr*z[2])} <small>${z[1]}</small>`).join('<br>');
 const q=num($('#cq').value||'0')||0,u=$('#cu').value,i=ING.find(x=>x.key===$('#ci').value),v=u==='oz'?q*28.35:q*ML[u]*(i.d==='ml'?1:i.d/240);$('#co').textContent=metric(v)+(i.d==='ml'&&u!=='oz'?' ml':' g')}
 
@@ -317,6 +318,7 @@ document.addEventListener('change',async e=>{
 let pending;
 A.restoreyes=async()=>{for(const[k,v]of Object.entries(pending.photos||{}))if(/^data:image\/[a-z]+;base64,/.test(v)){photos.set(k,v);if(db)await req(kv('readwrite').put(v,'photo:'+k))}S={...fresh(),...pending.state,timers:[],bake:null};
   S.recipes.forEach(r=>{r.id=String(r.id).replace(/[^\w-]/g,'');r.ing=(r.ing||[]).map(String);r.steps=(r.steps||[]).map(String);r.src=safeUrl(r.src);if(r.img&&!r.img.startsWith('db:'))r.img=safeUrl(r.img)});
+  S.recipes.forEach(r=>{const c=r.cake;if(c&&!(PARTS.base[c.base]&&PARTS.cover[c.cover]&&Array.isArray(c.fills)&&c.fills.length&&c.fills.every(f=>PARTS.fill[f])&&c.a>=10&&c.a<=40&&c.n>=2&&c.n<=5))delete r.cake});
   S.bakes.forEach(b=>{b.id=String(b.id).replace(/[^\w-]/g,'');b.rid=String(b.rid).replace(/[^\w-]/g,'');b.stars=+b.stars||0;if(b.img&&!b.img.startsWith('db:'))b.img=''});
   await save();closeSheet();go('book');toast('Your recipes are back')};
 document.addEventListener('input',e=>{const t=e.target;
