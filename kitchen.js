@@ -40,10 +40,11 @@ function frac(n){
 const metric=(n,keep)=>keep?+n.toFixed(1):n>=100?Math.round(n/5)*5:n>=10?Math.round(n):Math.max(.5,Math.round(n*2)/2);
 const ML={cup:240,tbsp:15,tsp:5,floz:30,dl:100,l:1000,ml:1};
 // → {amt, name}. mode 'metric' turns cups, ounces and sticks into grams
-function show(raw,f,mode){
+function show(raw,f,mode,flour){
+  if(mode==='pct'){const w=weigh(raw,1),o=show(raw,f,'metric');return w&&flour?{...o,amt:+(w/flour*100).toFixed(w/flour<.1?1:0)+'%'}:o}
   const i=parseIng(raw);if(i.q===undefined)return{amt:'',name:i.name,i};
   const same=Math.abs(f-1)<.001,q=i.q*f,q2=i.q2*f,R=(fn,x=1)=>fn(q*x)+(q2?'–'+fn(q2*x):'');
-  const M=n=>metric(n,same);
+  const M=n=>same||n<10?+n.toFixed(1):Math.round(n);
   let amt,name=i.name;
   if(mode==='metric'&&i.g&&!['tsp','pinch',''].includes(i.u))amt=M(i.g*f)+' g';
   else if(mode==='metric'&&['cup','floz'].includes(i.u)||mode==='metric'&&i.u==='tbsp'&&i.k&&i.k.key==='butter'){
@@ -60,16 +61,27 @@ function show(raw,f,mode){
     const lab={cup:q>1?'cups':'cup',floz:'fl oz',stick:q>1?'sticks':'stick',lb:'lb',oz:'oz',tbsp:'tbsp',tsp:'tsp'}[i.u]||'';
     amt=i.u==='tsp'&&q<.1?'a pinch':(R(frac)+(lab?' '+lab:''));
     if(i.g)name+=` (${M(i.g*f)} g)`;
-    if(!i.u&&i.k&&i.k.key==='egg'&&!/yolk|white|dooier|wit/i.test(name)&&Math.abs(q-Math.round(q))>.15)name+=` (${Math.round(q*50)} g beaten)`;
+    if(!i.u&&i.k&&i.k.key==='egg'&&!/yolk|white|dooier|wit/i.test(name)&&Math.abs(q-Math.round(q))>.15)name+=` (${Math.round(q*50)} g)`;
   }
   return{amt,name,i};
 }
 const gramsOf=(raw,f)=>{const i=parseIng(raw);if(i.q===undefined)return 0;if(i.g)return i.g*f;if(i.u==='g'||i.u==='ml')return i.q*f;if(i.u==='kg')return i.q*f*1000;if(i.u==='oz')return i.q*f*28.35;if(i.u==='stick')return i.q*f*113;const x=ML[i.u],d=i.k&&i.k.d;return x&&d?i.q*f*x*(d==='ml'?1:d/240):0};
 
+// Weight of a line in grams; whole eggs count as 50 g
+const weigh=(raw,f)=>{const i=parseIng(raw);if(i.head)return 0;const g=gramsOf(raw,f);if(g)return g;if(i.k&&i.k.key==='egg'&&i.q&&!i.u)return i.q*f*(/yolk|dooier/i.test(i.name)?18:/white|wit/i.test(i.name)?32:50);return 0};
+const totalWeight=(r,f)=>r.ing.reduce((s,x)=>s+weigh(x,f),0);
+// Baker's percentages: everything relative to the flour. Starter counts as half flour, half water.
+const WET={water:1,milk:.87,buttermilk:.9,egg:.75,starter:.5};
+function bakers(r){
+  let fl=0,wa=0,rise=false;
+  r.ing.forEach(x=>{const i=parseIng(x),k=i.k&&i.k.key,g=weigh(x,1);if(k==='flour'||k==='selfraising')fl+=g;if(k==='starter'){fl+=g/2;rise=true}if(k==='yeast')rise=true;if(WET[k])wa+=g*WET[k]});
+  return fl>=20?{fl,hyd:rise?Math.round(wa/fl*100):0}:null;
+}
+
 // Tins. s: 'round' (a = diameter) or 'rect' (a × b), in cm
 const area=t=>t.s==='round'?Math.PI*t.a*t.a/4:t.a*t.b;
 const tinName=t=>t.s==='round'?`${t.a} cm round`:t.a===t.b?`${t.a} cm square`:`${t.a} × ${t.b} cm`;
-const factor=r=>r.tin?(r.mine?area(r.mine)/area(r.tin):1):(r.mult||1);
+const factor=r=>r.tin?(r.mine?area(r.mine)/area(r.tin):1)*(r.high||1):(r.mult||1);
 function findTin(text){
   let m=text.match(/(\d{1,2}(?:[.,]\d)?)\s*[- ]?(?:inch(?:es)?|"|”|″|cm)?\s*(?:x|×|by|bij)\s*(\d{1,2}(?:[.,]\d)?)\s*[- ]?(inch|"|”|″|cm)/i);
   const cm=(n,u)=>Math.round(num(n)*(/cm/i.test(u)?1:2.54));
@@ -90,7 +102,7 @@ function times(t){
     if(/(every|after|last|first|elke|na de|laatste|eerste)\s*$/i.test(t.slice(0,m.index)))continue;
     const lo=num(m[1])*h+(h===60?+(m[4]||0):0);out.push({lo,hi:m[2]?num(m[2])*h:lo,at:m.index,len:m[0].length});
   }
-  if(!out.length&&/overnight|een nacht/i.test(t))out.push({lo:480,hi:600,at:0,len:0});
+  if(/overnight|een nacht/i.test(t))out.push({lo:480,hi:600,at:0,len:0});
   return out;
 }
 const stepMins=t=>{const x=times(t);return x.length?Math.round(x.reduce((s,y)=>s+y.hi,0))+4:6};
@@ -101,11 +113,17 @@ const metricStep=t=>t.replace(/(\d{3})\s*°?\s*F(?:ahrenheit)?\b\s*[(/]\s*(\d{2,
 // Which ingredients does this step use?
 function usedIn(step,r){
   const s=step.replace(/(butter|grease|flour)\s+(the|a|your)\s+\w*\s*(tin|pan|dish|surface)/gi,'').replace(/(lightly )?floured/gi,'').replace(/looks? like breadcrumbs/gi,'');
-  let sec='';const all=r.ing.map((raw,n)=>{const i=parseIng(raw);if(i.head)sec=i.head;return{raw,n,i,sec}}).filter(x=>!x.i.head);
+  // "Choux: boil the milk" only uses the choux ingredients
+  const own=(step.match(/^([^:.]{3,40}):\s/)||[])[1];
+  let sec='';let all=r.ing.map((raw,n)=>{const i=parseIng(raw);if(i.head)sec=i.head;return{raw,n,i,sec}}).filter(x=>!x.i.head);
+  if(own)all=all.filter(x=>x.sec===own);
   // read the most specific names first, so "brown sugar" doesn't also count as "sugar"
   let left=s;const keys=new Set();for(const g of ING){const w=left.replace(new RegExp(g.re.source,'gi'),' _ ');if(w!==left){keys.add(g.key);left=w}}
   if(/sugars\b/i.test(s))keys.add('sugar').add('brownsugar');
   const hit=all.filter(({i})=>{if(i.k)return keys.has(i.k.key);const w=(i.name.split(/[,(]/)[0].match(/[a-zà-ü]{4,}/gi)||[]).pop();return w&&new RegExp('\\b'+w,'i').test(s)});
+  // whole egg, yolk or white: only what the step mentions
+  const eg=[[/yolk|dooier/i,/yolk|dooier/i],[/white|eiwit/i,/egg whites?|eiwit/i],[/./,/\beggs?\b(?!\s*(white|yolk))|\beieren|\bei\b/i]],eggs=hit.filter(x=>x.i.k&&x.i.k.key==='egg');
+  if(eggs.length>1){const ok=eggs.filter(x=>eg.find(e=>e[0].test(x.i.name))[1].test(s));if(ok.length)eggs.filter(x=>!ok.includes(x)).forEach(x=>hit.splice(hit.indexOf(x),1))}
   // two of the same thing (dough butter, filling butter): prefer the section the step names, else the main list
   return hit.filter(x=>{const tw=hit.filter(y=>y.i.k&&y.i.k===x.i.k);if(tw.length<2)return true;const named=tw.filter(y=>y.sec&&new RegExp('\\b'+y.sec.split(' ')[0],'i').test(s)),main=tw.filter(y=>!y.sec);return named.length?named.includes(x):main.length?main.includes(x):true});
 }
@@ -194,4 +212,17 @@ function fromMeal(m){
   let steps=(m.strInstructions||'').split(/\r?\n+/).map(x=>x.trim()).filter(Boolean);
   if(steps.length<3)steps=steps.join(' ').split(/(?<=[.!])\s+(?=[A-Z])/).reduce((o,s)=>{if(o.length&&(o[o.length-1]+s).length<170)o[o.length-1]+=' '+s;else o.push(s);return o},[]);
   return tidy({title:m.strMeal,img:safeUrl(m.strMealThumb),ing,steps,src:safeUrl(m.strSource||'')||'https://www.themealdb.com/meal/'+m.idMeal});
+}
+
+// ---------- cake designer ----------
+const cakeHeight=c=>c.n*2.2+(c.n-1)*.8;
+function buildCake(c){
+  const ar=Math.PI*c.a*c.a/4/314.16,H=cakeHeight(c),wrap=(Math.PI*c.a*c.a/4+Math.PI*c.a*H)/942.5,base=PARTS.base[c.base],cov=PARTS.cover[c.cover],ing=[],steps=[],w=n=>n>=10?Math.round(n):+n.toFixed(1);
+  const add=(p,f,label)=>{if(!p.ing.length)return;ing.push(label+':',...p.ing.map(([g,n])=>w(g*f)+' g '+n));p.steps.forEach(s=>steps.push(label+': '+s.replace('{n}',c.n)))};
+  add(base,ar*c.n,base.name);
+  const gaps=c.n-1,fills=c.fills.slice(0,Math.min(2,gaps));
+  fills.forEach((k,j)=>add(PARTS.fill[k],ar*Math.ceil((gaps-j)/fills.length),PARTS.fill[k].name));
+  add(cov,wrap,c.cover==='ganache'&&fills.includes('ganache')?'Ganache coat':cov.name);
+  steps.push(`Assembly: Stack ${c.n} layers of ${base.name.toLowerCase()} with ${fills.map(k=>PARTS.fill[k].name.toLowerCase()).join(' and ')}${fills.length>1?', alternating':' in between'}. Chill for 1 hour.`,'Finish: '+cov.put);
+  return{title:`${base.name}, ${fills.map(k=>PARTS.fill[k].name.toLowerCase()).join(', ')}`,ing,steps,makes:Math.max(6,Math.round(c.a*c.a/28))+' slices',tin:{s:'round',a:c.a},cake:{...c,fills}};
 }
