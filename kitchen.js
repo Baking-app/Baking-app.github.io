@@ -16,14 +16,14 @@ const LINE=new RegExp('^(?:ca\\.?|about|ongeveer)?\\s*('+NUM+')(?:\\s*(?:-|–|t
 const cache=new Map();
 function parseIng(raw){
   if(cache.has(raw))return cache.get(raw);
-  const s=raw.replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
+  const s=raw.replace(/⁄/g,'/').replace(new RegExp('^('+NUM+')\\s*(\\([^)]*\\))\\s*('+UN+')(?![a-z])','i'),'$1 $3 $2').replace(/\s+/g,' ').trim();
   let r;const m=s.match(LINE);
   if(/:$/.test(s)&&!/^\d/.test(s))r={head:s.slice(0,-1),name:s};
   else if(!m)r={name:s};
   else{
     let [,a,b,,u,name]=m,g=0;
     const un=u&&UNITS.find(x=>new RegExp('^(?:'+x[1].source+')$','i').test(u))[0];
-    name=name.replace(/\(([^)]*)\)/g,(all,p)=>{const w=p.match(new RegExp('('+NUM+')(?:\\s*(?:-|–|to|tot)\\s*('+NUM+'))?\\s*(?:g|gr|gram|grams)\\b','i'));if(!w||g)return w?'':all;g=w[2]?(num(w[1])+num(w[2]))/2:num(w[1]);return ''}).replace(new RegExp('^\\s*(?:\\/|or|\\|)\\s*('+NUM+')\\s*(g|grams?|ml|oz|ounces?)\\b','i'),(_,n,u)=>{if(/^g/i.test(u)&&!g)g=num(n);return ''}).replace(new RegExp('^\\s*\\(\\s*(?:about |ca\\.? )?'+NUM+'[^)]*?(?:'+UN+')(?![a-z])[^)]*\\)','i'),'').replace(/^[\s,]+/,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
+    name=name.replace(/\(([^)]*)\)/g,(all,p)=>{const w=p.match(new RegExp('('+NUM+')(?:\\s*(?:-|–|to|tot)\\s*('+NUM+'))?\\s*(?:g|gr|gram|grams)\\b','i'));if(!w||g)return w?'':all;g=w[2]?(num(w[1])+num(w[2]))/2:num(w[1]);return ''}).replace(new RegExp('^\\s*(?:\\/|or|\\|)\\s*('+NUM+')\\s*(g|grams?|ml|oz|ounces?)\\b','i'),(_,n,u)=>{if(/^g/i.test(u)&&!g)g=num(n);return ''}).replace(new RegExp('\\s*\\(\\s*(?:about |ca\\.? )?'+NUM+'\\s*(?:'+UN+')(?![a-z])[^)]*\\)','gi'),'').replace(/^[\s,]+/,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
     r={q:num(a),q2:b?num(b):0,u:un||'',g,name};
   }
   const head=r.name.split(/[,(]/)[0];
@@ -133,7 +133,15 @@ const safeUrl=u=>{try{const x=new URL(String(u).trim());return /^https?:$/.test(
 const plain=h=>{const d=new DOMParser().parseFromString(String(h??'').replace(/<br\s*\/?>|<\/p>|<\/li>/gi,'\n'),'text/html');return d.body.textContent.replace(/[ \t\u00a0]+/g,' ').trim()};
 const unmd=s=>s.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/(\S)\[(?=[^\]]*\]\()/g,'$1 [').replace(/\(\s\[/g,'([').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/(\S)(\*\*|__)(?=\w)/g,'$1 ').replace(/\*\*|__|(?<!\w)_|_(?!\w)|`/g,'').replace(/^\s*#+\s*/,'').replace(/\\/g,'').replace(/([a-z])\(/gi,'$1 (').replace(/\s+/g,' ').trim();
 // "1 large egg + 1 egg yolk" → two lines, so both scale
-const splitPlus=l=>l.split(/\s*(?:\+|\bplus\b)\s*(?=\d|[½¼¾⅓⅔])/i).map(x=>x.trim().replace(/(\w)\*+$/,'$1')).filter(Boolean);
+const splitPlus=l=>{
+  // "1/2 cup + 2 tbsp (78 g) flour" is one amount
+  const m=l.match(new RegExp('^('+NUM+')\\s*('+UN+')\\s*(?:\\+|plus)\\s*('+NUM+')\\s*('+UN+')(?![a-z])\\s*(.+)$','i')),ml=u=>ML[UNITS.find(x=>new RegExp('^(?:'+x[1].source+')$','i').test(u))[0]];
+  if(m&&ml(m[2])&&ml(m[4]))return[+(num(m[1])+num(m[3])*ml(m[4])/ml(m[2])).toFixed(3)+' '+m[2]+' '+m[5]];
+  const p=l.split(/\s*(?:\+|\bplus\b)\s*(?=\d|[½¼¾⅓⅔⅛])/i).map(x=>x.trim().replace(/(\w)\*+$/,'$1')).filter(Boolean);
+  // "2 cups (340 g) plus 1/3 cup (57 g) chocolate": both parts are chocolate
+  if(p.length>1){const n=parseIng(p[p.length-1]).name;return p.map(x=>parseIng(x).q!==undefined&&!parseIng(x).name?x+' '+n:x)}
+  return p;
+};
 async function getPage(url,html){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
   try{const r=await fetch('https://r.jina.ai/'+url,{headers:html?{'X-Return-Format':'html'}:{},signal:c.signal});if(!r.ok)throw Error('status '+r.status);return await r.text()}finally{clearTimeout(t)}
@@ -195,12 +203,13 @@ function fromCard(html){
   const d=new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi,'\n').replace(/<\/(span|label|strong|a)>(?=<|\w)/gi,'</$1> '),'text/html');
   d.querySelectorAll('input,button,svg,script,style,noscript,figure,img,label:empty,.sr-only,.screen-reader-text,.wprm-screen-reader-text,.wprm-checkbox-container,.tr-ingredient-checkbox-container').forEach(x=>x.remove());
   const tx=e=>(e?e.textContent:'').replace(/\s+/g,' ').replace(/\s+([,.;:)])/g,'$1').replace(/\(\s+/g,'(').trim();
+  d.querySelectorAll('.wprm-recipe-ingredient-notes').forEach(e=>{const t=e.textContent.trim();if(t&&!/^[(,]/.test(t))e.textContent='('+t+')'});
   const box=(...s)=>s.map(x=>d.querySelector(x)).find(Boolean);
   const list=(b,item,head)=>b?[...b.querySelectorAll(item+','+head)].filter(e=>!e.parentElement.closest(item)).map(e=>e.matches(item)?tx(e):tx(e)&&tx(e).length<60&&!/^(ingredients|instructions|method|directions)$/i.test(tx(e))?tx(e).replace(/:$/,'')+':':'').filter(Boolean):[];
   let ing=[],steps=[],time='',makes='';
   const w=box('.wprm-recipe-ingredients-container');
   if(w){const c=w.closest('.wprm-recipe')||d;ing=list(w,'.wprm-recipe-ingredient','.wprm-recipe-group-name');steps=[...(c.querySelector('.wprm-recipe-instructions-container')||d).querySelectorAll('.wprm-recipe-instruction-text')].map(tx);
-    time=tx(c.querySelector('.wprm-recipe-total-time-container')).replace(/^[^\d]*/,'').replace(/(\d+)\s*(hours?|minutes?|uur|uren|minuten|hrs?|mins?|minuut)\s*\2?\b/gi,'$1 $2');makes=[tx(c.querySelector('.wprm-recipe-servings')),tx(c.querySelector('.wprm-recipe-servings-unit'))].filter(Boolean).join(' ')}
+    time=tx(c.querySelector('.wprm-recipe-total-time-container')).replace(/^[^\d]*/,'');makes=[tx(c.querySelector('.wprm-recipe-servings')),tx(c.querySelector('.wprm-recipe-servings-unit'))].filter(Boolean).join(' ')}
   else if(box('.tasty-recipes-ingredients')){ing=list(box('.tasty-recipes-ingredients-body','.tasty-recipes-ingredients'),'li','h4,h3,p');steps=list(box('.tasty-recipes-instructions-body','.tasty-recipes-instructions'),'li','h9');time=tx(box('.tasty-recipes-total-time'));makes=tx(box('.tasty-recipes-yield'))}
   else if(box('.jetpack-recipe-ingredients')){ing=list(box('.jetpack-recipe-ingredients'),'li','h4,h5');steps=(box('.jetpack-recipe-directions','.e-instructions')?.textContent||'').split(/\n+/).map(x=>x.trim()).filter(x=>x.length>10)}
   else if(box('.mv-create-ingredients')){ing=list(box('.mv-create-ingredients'),'li','h4');steps=list(box('.mv-create-instructions'),'li','h9')}
