@@ -1,0 +1,197 @@
+'use strict';
+// Reading, scaling and converting recipes
+const FR={'½':1/2,'¼':1/4,'¾':3/4,'⅓':1/3,'⅔':2/3,'⅛':1/8,'⅜':3/8,'⅝':5/8,'⅞':7/8,'⅕':1/5};
+const NUM='(?:\\d+(?:\\s+(?:and\\s+|en\\s+)?|-)\\d+\\/\\d+|\\d+\\/\\d+|\\d+\\s*[½¼¾⅓⅔⅛⅜⅝⅞⅕]|[½¼¾⅓⅔⅛⅜⅝⅞⅕]|\\d+(?:[.,]\\d+)?)';
+function num(s){
+  s=s.trim();let m;
+  if(m=s.match(/^(\d+)(?:\s+(?:and\s+|en\s+)?|-)(\d+)\/(\d+)$/))return +m[1]+m[2]/m[3];
+  if(m=s.match(/^(\d+)\/(\d+)$/))return m[1]/m[2];
+  if(m=s.match(/^(\d*)\s*([½¼¾⅓⅔⅛⅜⅝⅞⅕])$/))return +(m[1]||0)+FR[m[2]];
+  if(/^\d+,\d{3}$/.test(s))return +s.replace(',','');
+  return parseFloat(s.replace(',','.'));
+}
+const UNITS=[['cup',/cups?|kopjes?/],['tbsp',/tablespoons?|tbsps?|tbs|eetlepels?|el/],['tsp',/teaspoons?|tsps?|theelepels?|tl/],['kg',/kg|kilos?|kilograms?/],['g',/g|gr|grams?|gramm?en/],['ml',/ml|millilit(?:er|re)s?/],['dl',/dl/],['l',/l|lit(?:er|re)s?/],['floz',/fl\.?\s?oz|fluid ounces?/],['oz',/oz|ounces?/],['lb',/lbs?|pounds?/],['stick',/sticks?/],['pinch',/pinch(?:es)?|snuf(?:je)?s?/]];
+const UN=UNITS.map(u=>u[1].source).join('|');
+const LINE=new RegExp('^(?:ca\\.?|about|ongeveer)?\\s*('+NUM+')(?:\\s*(?:-|–|to|tot|or|of)\\s*('+NUM+'))?\\s*(?:(heaping|scant|level|heaped|volle?)\\s+)?(?:('+UN+')(?![a-zà-ü])\\.?)?\\s*(?:of\\s+|van\\s+)?(.*)$','i');
+const cache=new Map();
+function parseIng(raw){
+  if(cache.has(raw))return cache.get(raw);
+  const s=raw.replace(/⁄/g,'/').replace(/\s+/g,' ').trim();
+  let r;const m=s.match(LINE);
+  if(/:$/.test(s)&&!/^\d/.test(s))r={head:s.slice(0,-1),name:s};
+  else if(!m)r={name:s};
+  else{
+    let [,a,b,,u,name]=m,g=0;
+    const un=u&&UNITS.find(x=>new RegExp('^(?:'+x[1].source+')$','i').test(u))[0];
+    name=name.replace(/\(([^)]*)\)/g,(all,p)=>{const w=p.match(new RegExp('('+NUM+')(?:\\s*(?:-|–|to|tot)\\s*('+NUM+'))?\\s*(?:g|gr|gram|grams)\\b','i'));if(!w||g)return w?'':all;g=w[2]?(num(w[1])+num(w[2]))/2:num(w[1]);return ''}).replace(/^\s*\/\s*\d+\s*(g|ml|oz)\b/,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
+    r={q:num(a),q2:b?num(b):0,u:un||'',g,name};
+  }
+  const head=r.name.split(/[,(]/)[0];
+  r.k=r.head?null:(ING.find(i=>i.re.test(head))||ING.find(i=>i.re.test(r.name))||null);
+  cache.set(raw,r);return r;
+}
+function frac(n){
+  if(n>=10)return String(Math.round(n));
+  const w=Math.floor(n+1e-6),f=n-w;let best=[0,''],d=9;
+  for(const c of [[0,''],[1/8,'⅛'],[1/4,'¼'],[1/3,'⅓'],[1/2,'½'],[2/3,'⅔'],[3/4,'¾'],[1,'']])if(Math.abs(f-c[0])<d-1e-9){d=Math.abs(f-c[0]);best=c}
+  const W=best[0]===1?w+1:w;
+  return (W||'')+(best[1]||'')||'⅛';
+}
+const metric=(n,keep)=>keep?+n.toFixed(1):n>=100?Math.round(n/5)*5:n>=10?Math.round(n):Math.max(.5,Math.round(n*2)/2);
+const ML={cup:240,tbsp:15,tsp:5,floz:30,dl:100,l:1000,ml:1};
+// → {amt, name}. mode 'metric' turns cups, ounces and sticks into grams
+function show(raw,f,mode){
+  const i=parseIng(raw);if(i.q===undefined)return{amt:'',name:i.name,i};
+  const same=Math.abs(f-1)<.001,q=i.q*f,q2=i.q2*f,R=(fn,x=1)=>fn(q*x)+(q2?'–'+fn(q2*x):'');
+  const M=n=>metric(n,same);
+  let amt,name=i.name;
+  if(mode==='metric'&&i.g&&!['tsp','pinch',''].includes(i.u))amt=M(i.g*f)+' g';
+  else if(mode==='metric'&&['cup','floz'].includes(i.u)||mode==='metric'&&i.u==='tbsp'&&i.k&&i.k.key==='butter'){
+    const d=i.k&&i.k.d,x=ML[i.u];
+    if(d==='ml'||i.u==='floz'||(!d))amt=(i.k||i.u==='floz')?R(n=>metric(n),x)+' ml':R(frac)+' cup'+(q>1?'s':'');
+    else amt=R(n=>metric(n),x/240*d)+' g';
+  }else if(mode==='metric'&&i.u==='oz')amt=R(n=>metric(n),28.35)+' g';
+  else if(mode==='metric'&&i.u==='lb')amt=R(n=>metric(n),453.6)+' g';
+  else if(i.u==='stick'&&mode==='metric')amt=R(n=>metric(n),113)+' g';
+  else if(['g','ml'].includes(i.u))amt=R(M)+' '+i.u;
+  else if(['kg','l','dl'].includes(i.u))amt=i.u==='kg'&&q<1?Math.round(q*1000/5)*5+' g':R(n=>+n.toFixed(2))+' '+i.u;
+  else if(i.u==='pinch')amt=q>1.4?R(frac)+' pinches':'1 pinch';
+  else{
+    const lab={cup:q>1?'cups':'cup',floz:'fl oz',stick:q>1?'sticks':'stick',lb:'lb',oz:'oz',tbsp:'tbsp',tsp:'tsp'}[i.u]||'';
+    amt=i.u==='tsp'&&q<.1?'a pinch':(R(frac)+(lab?' '+lab:''));
+    if(i.g)name+=` (${M(i.g*f)} g)`;
+    if(!i.u&&i.k&&i.k.key==='egg'&&!/yolk|white|dooier|wit/i.test(name)&&Math.abs(q-Math.round(q))>.15)name+=` (${Math.round(q*50)} g beaten)`;
+  }
+  return{amt,name,i};
+}
+const gramsOf=(raw,f)=>{const i=parseIng(raw);if(i.q===undefined)return 0;if(i.g)return i.g*f;if(i.u==='g'||i.u==='ml')return i.q*f;if(i.u==='kg')return i.q*f*1000;if(i.u==='oz')return i.q*f*28.35;if(i.u==='stick')return i.q*f*113;const x=ML[i.u],d=i.k&&i.k.d;return x&&d?i.q*f*x*(d==='ml'?1:d/240):0};
+
+// Tins. s: 'round' (a = diameter) or 'rect' (a × b), in cm
+const area=t=>t.s==='round'?Math.PI*t.a*t.a/4:t.a*t.b;
+const tinName=t=>t.s==='round'?`${t.a} cm round`:t.a===t.b?`${t.a} cm square`:`${t.a} × ${t.b} cm`;
+const factor=r=>r.tin?(r.mine?area(r.mine)/area(r.tin):1):(r.mult||1);
+function findTin(text){
+  let m=text.match(/(\d{1,2}(?:[.,]\d)?)\s*[- ]?(?:inch(?:es)?|"|”|″|cm)?\s*(?:x|×|by|bij)\s*(\d{1,2}(?:[.,]\d)?)\s*[- ]?(inch|"|”|″|cm)/i);
+  const cm=(n,u)=>Math.round(num(n)*(/cm/i.test(u)?1:2.54));
+  const ok=t=>t.a>=8&&t.a<=45&&(!t.b||t.b>=8&&t.b<=45)?t:null;
+  if(m){const p=[cm(m[1],m[3]),cm(m[2],m[3])].sort((x,y)=>y-x),near=text.slice(Math.max(0,m.index-60),m.index+90);if(/tin|pan|dish|vorm|blik|tray/i.test(near)&&!/roll|rectangle/i.test(near))return ok({s:'rect',a:p[0],b:p[1]})}
+  m=text.match(/(\d{1,2})\s*[- ]?(inch|"|”|″|cm)[^.\n]{0,40}?(tin|pan|springform|vorm|dish)/i)||text.match(/(?:vorm|tin|pan|dish)[^.\n]{0,20}?(\d{1,2})\s*[- ]?(inch|"|”|″|cm)/i);
+  if(m){const a=cm(m[1],m[2]),near=text.slice(Math.max(0,m.index-30),m.index+80);
+    if(/loaf|cakevorm|cakeblik/i.test(near))return ok({s:'rect',a,b:11});
+    if(/square|vierkant/i.test(near))return ok({s:'rect',a,b:a});
+    return ok({s:'round',a})}
+  return null;
+}
+// Durations in a step → [{lo,hi,at,len}] in minutes
+function times(t){
+  const out=[],N=NUM,re=new RegExp('('+N+')(?:\\s*(?:-|–|to|tot|or)\\s*('+N+'))?[\\s-]*(hours?|hrs?|uur|uren|minutes?|mins?|minuten|minuut)\\b(?:\\s*(?:and|en)?\\s*(\\d+)[\\s-]*(?:minutes?|mins?|minuten)\\b)?','gi');
+  for(const m of t.matchAll(re)){
+    const h=/^(h|u)/i.test(m[3])?60:1;
+    if(/(every|after|last|first|elke|na de|laatste|eerste)\s*$/i.test(t.slice(0,m.index)))continue;
+    const lo=num(m[1])*h+(h===60?+(m[4]||0):0);out.push({lo,hi:m[2]?num(m[2])*h:lo,at:m.index,len:m[0].length});
+  }
+  if(!out.length&&/overnight|een nacht/i.test(t))out.push({lo:480,hi:600,at:0,len:0});
+  return out;
+}
+const stepMins=t=>{const x=times(t);return x.length?Math.round(x.reduce((s,y)=>s+y.hi,0))+4:6};
+const totalMins=r=>r.mins||r.steps.reduce((s,x)=>s+stepMins(x),0);
+const dur=m=>{m=Math.round(m);if(m<60)return m+' min';const h=Math.floor(m/60),r=m%60;return h+' hr'+(r?' '+r+' min':'')};
+// American step text → Celsius and cm
+const metricStep=t=>t.replace(/(\d{3})\s*°?\s*F(?:ahrenheit)?\b\s*[(/]\s*(\d{2,3})\s*°?\s*C\)?/g,'$2 °C').replace(/(\d{3})\s*(?:°|º|degrees)\s*F(?:ahrenheit)?\b/gi,(_,f)=>Math.round((f-32)/1.8/5)*5+' °C').replace(new RegExp('('+NUM+')(?:\\s*-?\\s*inch(?:es)?\\b|″|”)','gi'),(_,n)=>Math.max(.5,Math.round(num(n)*2.54*(num(n)<2?2:1))/(num(n)<2?2:1))+' cm';
+// Which ingredients does this step use?
+function usedIn(step,r){
+  const s=step.replace(/(butter|grease|flour)\s+(the|a|your)\s+\w*\s*(tin|pan|dish|surface)/gi,'').replace(/(lightly )?floured/gi,'').replace(/looks? like breadcrumbs/gi,'');
+  let sec='';const all=r.ing.map((raw,n)=>{const i=parseIng(raw);if(i.head)sec=i.head;return{raw,n,i,sec}}).filter(x=>!x.i.head);
+  // read the most specific names first, so "brown sugar" doesn't also count as "sugar"
+  let left=s;const keys=new Set();for(const g of ING){const w=left.replace(new RegExp(g.re.source,'gi'),' _ ');if(w!==left){keys.add(g.key);left=w}}
+  if(/sugars\b/i.test(s))keys.add('sugar').add('brownsugar');
+  const hit=all.filter(({i})=>{if(i.k)return keys.has(i.k.key);const w=(i.name.split(/[,(]/)[0].match(/[a-zà-ü]{4,}/gi)||[]).pop();return w&&new RegExp('\\b'+w,'i').test(s)});
+  // two of the same thing (dough butter, filling butter): prefer the section the step names, else the main list
+  return hit.filter(x=>{const tw=hit.filter(y=>y.i.k&&y.i.k===x.i.k);if(tw.length<2)return true;const named=tw.filter(y=>y.sec&&new RegExp('\\b'+y.sec.split(' ')[0],'i').test(s)),main=tw.filter(y=>!y.sec);return named.length?named.includes(x):main.length?main.includes(x):true});
+}
+
+// ---------- importing ----------
+const safeUrl=u=>{try{const x=new URL(String(u).trim());return /^https?:$/.test(x.protocol)?x.href:''}catch{return ''}};
+const plain=h=>{const d=new DOMParser().parseFromString(String(h??'').replace(/<br\s*\/?>|<\/p>|<\/li>/gi,'\n'),'text/html');return d.body.textContent.replace(/[ \t\u00a0]+/g,' ').trim()};
+const unmd=s=>s.replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/(\S)\[(?=[^\]]*\]\()/g,'$1 [').replace(/\(\s\[/g,'([').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/(\S)(\*\*|__)(?=\w)/g,'$1 ').replace(/\*\*|__|(?<!\w)_|_(?!\w)|`/g,'').replace(/^\s*#+\s*/,'').replace(/\\/g,'').replace(/\s+/g,' ').trim();
+// "1 large egg + 1 egg yolk" → two lines, so both scale
+const splitPlus=l=>l.split(/\s*(?:\+|\bplus\b)\s*(?=\d|[½¼¾⅓⅔])/i).map(x=>x.trim().replace(/(\w)\*+$/,'$1')).filter(Boolean);
+async function getPage(url,html){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+  try{const r=await fetch('https://r.jina.ai/'+url,{headers:html?{'X-Return-Format':'html'}:{},signal:c.signal});if(!r.ok)throw Error('status '+r.status);return await r.text()}finally{clearTimeout(t)}
+}
+const iso=d=>{const m=String(d||'').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/);return m?(+(m[1]||0))*1440+(+(m[2]||0))*60+(+(m[3]||0)):0};
+function fromLD(html){
+  for(const m of html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/gi)){
+    let j;try{j=JSON.parse(m[1])}catch{try{j=JSON.parse(m[1].replace(/[\u0000-\u001f]+/g,' '))}catch{continue}}
+    const find=o=>{if(!o||typeof o!=='object')return null;if(Array.isArray(o)){for(const x of o){const r=find(x);if(r)return r}return null}if([].concat(o['@type']||[]).includes('Recipe')&&o.recipeIngredient)return o;return find(o['@graph'])||find(o.mainEntity)};
+    const o=find(j);if(!o)continue;
+    const steps=[];const walk=x=>{if(!x)return;if(typeof x==='string')steps.push(...plain(x).split(/\n+/));else if(Array.isArray(x))x.forEach(walk);else if(x.itemListElement)walk(x.itemListElement);else walk(x.text||x.name)};walk(o.recipeInstructions);
+    const im=[].concat(o.image||[])[0],y=[].concat(o.recipeYield||[]).map(String).sort((a,b)=>b.length-a.length)[0]||'';
+    return tidy({title:plain(o.name),img:safeUrl(im&&im.url||im||''),mins:iso(o.totalTime)||iso(o.prepTime)+iso(o.cookTime),makes:/^\d+$/.test(y)?y+' servings':plain(y),ing:[].concat(o.recipeIngredient).map(x=>plain(x)),steps});
+  }
+  return null;
+}
+function tidy(r){
+  r.ing=(r.ing||[]).flatMap(l=>/:$/.test(l)?[l]:splitPlus(l)).filter(Boolean);
+  r.steps=(r.steps||[]).map(s=>s.replace(/^\s*(?:step\s*)?\d+\s*[.):]\s+/i,'').trim()).filter(s=>s.length>2&&!/^step \d+$/i.test(s));
+  if(!r.tin)r.tin=findTin([r.title,...r.steps].join('\n'))||undefined;
+  return r;
+}
+// Works on copied text and on page text
+function fromText(text){
+  const get=k=>(text.match(new RegExp('^'+k+': (.+)$','m'))||[])[1];
+  const img=(text.match(/!\[[^\]]*\]\((https?:[^)\s]+\.(?:jpe?g|png|webp)[^)\s]*)\)/i)||[])[1]||'';
+  const L=text.replace(/^[\s\S]*?Markdown Content:\n/,'').split(/\n/).map(raw=>{const bul=/^\s*([*•\-▢☐]|\[.\])\s+/.test(raw),nb=/^\s*\d{1,2}[.)]\s+/.test(raw),head=/^\s*#/.test(raw);return{t:unmd(raw.replace(/^\s*[*•\-▢☐]\s+/,'').replace(/^\s*\[.\]\s*/,'').replace(/^\s*[▢☐]\s*/,'')),bul,nb,head}}).filter(x=>x.t&&!/^(\*\s*)+$/.test(x.t));
+  const isI=x=>!x.nb&&!x.head&&x.t.length<140&&(new RegExp('^(?:ca\\.? )?'+NUM+'(?![\\d:%])','i').test(x.t)||/^(a |een )?(pinch|snuf)/i.test(x.t))&&!/^\d+\s*(comments?|reviews?|min|hour|uur|hr|votes|ratings|servings|personen|x$)/i.test(x.t);
+  let best=null,cur=null;
+  L.forEach((x,i)=>{if(isI(x)){if(cur&&i-cur.b<=3){cur.b=i;cur.n++}else cur={a:i,b:i,n:1};if(!best||cur.n>best.n)best=cur}});
+  const title=(get('Title')||'').replace(/\s*[|–].*$/,'').replace(/\s+-\s+[^-]*$/,'').trim();
+  const out={title,img:safeUrl(img),ing:[],steps:[]};
+  if(!best||best.n<2){if(!title&&L[0])out.title=L[0].t.slice(0,80);return out}
+  let b=best.b;while(L[b+1]&&L[b+1].bul&&!L[b+1].nb&&L[b+1].t.length<90)b++;
+  out.ing=L.slice(best.a,b+1).filter(x=>x.t.length<140).map(x=>x.head||(!x.bul&&!isI(x)&&x.t.length<35&&L[best.a].bul)?x.t.replace(/:$/,'')+':':x.t);
+  if(!title)out.title=(L.slice(0,best.a).find(x=>!/^(ingr|for |voor )/i.test(x.t))||{t:''}).t.slice(0,90);
+  let rest=L.slice(b+1);const end=rest.findIndex((x,i)=>i>1&&x.t.length<40&&/^(notes?|nutrition|voeding|comments?|reviews?|opmerking|did you|equipment|related|more |reader|tips?\b)/i.test(x.t));if(end>0)rest=rest.slice(0,end);
+  const st=rest.findIndex(x=>x.t.length<40&&/(instructions|method|directions|bereiding|zo maak|preparation|steps|werkwijze)/i.test(x.t));if(st>=0)rest=rest.slice(st+1);
+  const nb=rest.filter(x=>x.nb);out.steps=(nb.length>1?nb:rest.filter(x=>x.t.length>10&&!x.head)).map(x=>x.t).slice(0,40);
+  return tidy(out);
+}
+const pinId=u=>(u.match(/pinterest\.[a-z.]+\/pin\/(?:[^/]*--)?(\d{6,})/i)||[])[1];
+async function resolvePin(url){ // short pin.it links
+  if(!/^https?:\/\/pin\.it\//i.test(url))return url;
+  const [t,h]=(await Promise.allSettled([getPage(url,false),getPage(url,true)])).map(x=>x.value||'');
+  const fin=(t.match(/^Final URL: (\S+)/m)||[])[1]||'';if(/pinterest\./.test(fin))return safeUrl(fin);
+  const c=(h.match(/<(?:link|meta)[^>]*(?:canonical|og:url)[^>]*(?:href|content)="([^"]+)"/i)||[])[1];if(c&&/pinterest\./.test(c)&&new URL(c).pathname.length>1)return safeUrl(c);
+  const id=(h.match(/pinterest\.[a-z.]+\/pin\/(?:[^/"']*--)?(\d{6,})/i)||[])[1];return id?'https://www.pinterest.com/pin/'+id+'/':url;
+}
+const pinInfo=p=>({id:p.id,link:safeUrl(p.link||''),title:plain(p.rich_metadata&&(p.rich_metadata.title||p.rich_metadata.name)||p.description||'').slice(0,90),img:safeUrl((p.images&&(p.images['564x']||p.images['237x'])||{}).url||'')});
+async function pidget(path){const r=await fetch('https://widgets.pinterest.com/v3/pidgets/'+path);if(!r.ok)throw Error('pinterest');const j=await r.json();if(j.status!=='success')throw Error('pinterest');return j.data}
+async function boardPins(url){
+  const p=new URL(url).pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const d=await pidget(p.length>1&&!/^(_|pins)/.test(p[1])?`boards/${encodeURIComponent(p[0])}/${encodeURIComponent(p[1])}/pins/`:`users/${encodeURIComponent(p[0])}/pins/`);
+  return{name:d.board&&d.board.name||p[0],pins:(d.pins||[]).map(pinInfo).filter(x=>x.img)};
+}
+async function readRecipe(url){
+  const [h,m]=await Promise.allSettled([getPage(url,true),getPage(url,false)]);
+  const a=h.status==='fulfilled'?fromLD(h.value):null;if(a&&a.ing.length)return a;
+  if(m.status==='fulfilled'){const b=fromText(m.value);if(!/just a moment|access denied/i.test(b.title))return b}
+  return{title:'',img:'',ing:[],steps:[]};
+}
+async function importLink(input){
+  let url=safeUrl((input.match(/https?:\/\/[^\s]+/)||[])[0]||'');if(!url)throw Error('nolink');
+  url=await resolvePin(url);const id=pinId(url);
+  if(id){
+    const pin=pinInfo((await pidget('pins/info/?pin_ids='+id))[0]||{});
+    const ext=pin.link&&!/pinterest\./i.test(new URL(pin.link).hostname)?pin.link:'';
+    const r=ext?await readRecipe(ext):{ing:[],steps:[]};
+    return{...r,title:r.title||pin.title||'Saved pin',img:pin.img||r.img,src:ext||url};
+  }
+  return{...await readRecipe(url),src:url};
+}
+function fromMeal(m){
+  const ing=[];for(let i=1;i<=20;i++){const n=(m['strIngredient'+i]||'').trim(),a=(m['strMeasure'+i]||'').trim();if(n)ing.push((a+' '+n).trim())}
+  let steps=(m.strInstructions||'').split(/\r?\n+/).map(x=>x.trim()).filter(Boolean);
+  if(steps.length<3)steps=steps.join(' ').split(/(?<=[.!])\s+(?=[A-Z])/).reduce((o,s)=>{if(o.length&&(o[o.length-1]+s).length<170)o[o.length-1]+=' '+s;else o.push(s);return o},[]);
+  return tidy({title:m.strMeal,img:safeUrl(m.strMealThumb),ing,steps,src:safeUrl(m.strSource||'')||'https://www.themealdb.com/meal/'+m.idMeal});
+}

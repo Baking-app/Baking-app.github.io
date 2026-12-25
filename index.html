@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crumb</title>
+<meta name="description" content="A baking companion: collect recipes, fit them to your tin, and bake step by step.">
+<meta name="theme-color" content="#CFE0B4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crumb">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" tabindex="-1"></main>
+<div id="timers" aria-live="polite"></div>
+<nav id="nav" aria-label="Main"></nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="kitchen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
