@@ -217,12 +217,18 @@ function fromCard(html){
   if(/^\d+$/.test(makes))makes+=' servings';
   return tidy({ing,steps,mins:times(time).reduce((s,x)=>s+x.hi,0),makes:makes.slice(0,60)});
 }
+function pageText(html){
+  const d=new DOMParser().parseFromString(html,'text/html');d.querySelectorAll('script,style,figure,.mw-editsection,.infobox,.navbox,sup.reference').forEach(e=>e.remove());
+  d.querySelectorAll('ol').forEach(o=>[...o.children].forEach((l,i)=>l.prepend('\n'+(i+1)+'. ')));d.querySelectorAll('ul>li').forEach(l=>l.prepend('\n* '));d.querySelectorAll('h1,h2,h3,h4,h5').forEach(h=>h.prepend('\n# '));d.querySelectorAll('p,li,h1,h2,h3,h4,h5,div,tr').forEach(x=>x.append('\n'));d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+  return d.body.textContent;
+}
 async function fromSite(url){
+  if(/(^|\.)wikibooks\.org$/.test(new URL(url).hostname)){try{const j=await(await fetch('https://en.wikibooks.org/w/api.php?origin=*&action=parse&prop=text&format=json&page='+encodeURIComponent(decodeURIComponent(new URL(url).pathname.replace('/wiki/',''))))).json();const q=fromText(pageText(j.parse.text['*']));q.title=plain(j.parse.title).replace(/^Cookbook:/,'');return q.ing.length>1&&q.steps.length?q:null}catch{return null}}
   const u=new URL(url),slug=(u.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html?$/,'');if(!slug)return null;
   const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
   try{const x=await fetch(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed=wp:featuredmedia&_fields=title,content,_links,_embedded`,{signal:c.signal});if(!x.ok)return null;const p=(await x.json())[0];if(!p?.content)return null;
     const html=p.content.rendered||'';let q=fromCard(html);
-    if(!q){const d=new DOMParser().parseFromString(html.replace(/<li[^>]*>/gi,'\n* ').replace(/<h[1-6][^>]*>/gi,'\n# ').replace(/<br\s*\/?>|<\/(p|li|h[1-6]|div)>/gi,'\n'),'text/html');d.querySelectorAll('script,style,figure').forEach(e=>e.remove());q=fromText(d.body.textContent);if(q.ing.filter(l=>parseIng(l).k).length<3||!q.steps.length)return null}
+    if(!q){q=fromText(pageText(html));if(q.ing.filter(l=>parseIng(l).k).length<3||!q.steps.length)return null}
     q.title=plain(p.title?.rendered);q.img=safeUrl(p._embedded?.['wp:featuredmedia']?.[0]?.source_url||'');return q;
   }catch{return null}finally{clearTimeout(t)}
 }
@@ -260,15 +266,26 @@ function buildCake(c){
 
 // ---------- recipe search across baking sites that allow it ----------
 const SITES=[['Laura’s Bakery','www.laurasbakery.nl'],['David Lebovitz','www.davidlebovitz.com'],['The Perfect Loaf','www.theperfectloaf.com'],['Pardon Your French','www.pardonyourfrench.com'],['Pies and Tacos','www.piesandtacos.com'],['The Flavor Bender','www.theflavorbender.com'],['Smitten Kitchen','smittenkitchen.com'],['Handle the Heat','handletheheat.com'],['Bake With Zoha','bakewithzoha.com'],['Life Love and Sugar','www.lifeloveandsugar.com'],['Bigger Bolder Baking','www.biggerbolderbaking.com']];
+// Second round, for anything the first eleven don't have plenty of
+const WORLD=[['What To Cook Today','whattocooktoday.com'],['Rasa Malaysia','rasamalaysia.com'],['Hot Thai Kitchen','hot-thai-kitchen.com'],['Foxy Folksy','www.foxyfolksy.com'],['Kawaling Pinoy','www.kawalingpinoy.com'],['Woman Scribbles','www.womanscribbles.net'],['The Woks of Life','thewoksoflife.com'],['Omnivore’s Cookbook','omnivorescookbook.com'],['Sift & Simmer','www.siftandsimmer.com'],['Teak & Thyme','teakandthyme.com'],['Christie at Home','christieathome.com'],['Wok and Kin','www.wokandkin.com'],['Keeping It Relle','keepingitrelle.com'],['Milk and Pop','milkandpop.com'],['Wild Wild Whisk','wildwildwhisk.com'],['El Mundo Eats','www.elmundoeats.com'],['Eat Little Bird','eatlittlebird.com'],['The Little Epicurean','thelittleepicurean.com'],['Just One Cookbook','www.justonecookbook.com'],['Sudachi','sudachirecipes.com'],['Okonomi Kitchen','okonomikitchen.com'],['Chopstick Chronicles','www.chopstickchronicles.com'],['My Korean Kitchen','mykoreankitchen.com'],['Cook with Manali','www.cookwithmanali.com'],['Lin’s Food','www.linsfood.com'],['Feel Good Foodie','feelgoodfoodie.net'],['Cleobuttera','cleobuttera.com'],['Amira’s Pantry','amiraspantry.com'],['Hungry Paprikas','www.hungrypaprikas.com'],['Persian Mama','persianmama.com'],['Unicorns in the Kitchen','www.unicornsinthekitchen.com'],['Give Recipe','www.giverecipe.com'],['The Mediterranean Dish','www.themediterraneandish.com'],['Mexico in My Kitchen','www.mexicoinmykitchen.com'],['Isabel Eats','www.isabeleats.com'],['My Colombian Recipes','www.mycolombianrecipes.com'],['Brazilian Kitchen Abroad','braziliankitchenabroad.com'],['African Bites','www.africanbites.com'],['Precious Core','www.preciouscore.com'],['196 Flavors','www.196flavors.com'],['International Cuisine','www.internationalcuisine.com'],['Curious Cuisiniere','www.curiouscuisiniere.com'],['The Daring Gourmet','www.daringgourmet.com'],['Scandicuisine','scandicuisine.com'],['True North Kitchen','true-north-kitchen.com'],['Natasha’s Kitchen','natashaskitchen.com'],['Valentina’s Corner','valentinascorner.com'],['The Bossy Kitchen','www.thebossykitchen.com'],['An Italian in My Kitchen','anitalianinmykitchen.com'],['Christina’s Cucina','www.christinascucina.com'],['Taste of Artisan','tasteofartisan.com'],['Baking Sense','www.baking-sense.com'],['Snixy Kitchen','www.snixykitchen.com'],['Minimalist Baker','minimalistbaker.com'],['Rainbow Nourishments','www.rainbownourishments.com'],['Gretchen’s Vegan Bakery','gretchensveganbakery.com'],['Wikibooks Cookbook','en.wikibooks.org']];
+const NL=Object.fromEntries('appeltaart:apple pie,appel:apple,kaneel:cinnamon,kardemom:cardamom,citroen:lemon,limoen:lime,sinaasappel:orange,chocolade:chocolate,koekjes:cookies,koekje:cookie,taart:cake,taartje:tart,brood:bread,broodjes:rolls,bolletjes:buns,peer:pear,peren:pear,kersen:cherry,kers:cherry,aardbei:strawberry,aardbeien:strawberry,framboos:raspberry,frambozen:raspberry,bosbessen:blueberry,braam:blackberry,bramen:blackberry,pruim:plum,pruimen:plum,rabarber:rhubarb,abrikoos:apricot,amandel:almond,hazelnoot:hazelnut,walnoot:walnut,pinda:peanut,kokos:coconut,gember:ginger,wortel:carrot,pompoen:pumpkin,honing:honey,karamel:caramel,koffie:coffee,saffraan:saffron,sesam:sesame,vijgen:fig,dadels:date,kwark:quark,bladerdeeg:puff pastry,zuurdesem:sourdough,spekkoek:lapis'.split(',').map(x=>x.split(':')));
+const english=q=>q.toLowerCase().split(/\s+/).map(w=>NL[w]||w).join(' ');
 const stem=w=>w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/(?<=\w{3})(?:ies|y)$/,'i').replace(/(?<=\w{3})s$/,'');
-async function searchSite([name,host],q,order='relevance',exact=false){
+const queryWords=q=>(q.match(/[\p{L}]{3,}/gu)||[q]).filter(w=>!/^(recipe|recept|with|and|met|the|voor|for|van|de|het|een)s?$/i.test(w)).map(stem);
+const titleScore=(title,words)=>{const have=title.split(/[^\p{L}\p{M}]+/u).map(stem);return words.length?words.filter(w=>have.some(h=>h.startsWith(w))).length/words.length:0};
+async function wikiSearch(name,q){
+  const r=await fetch('https://en.wikibooks.org/w/api.php?origin=*&action=query&format=json&generator=search&gsrnamespace=102&gsrlimit=8&prop=pageimages|categories&cllimit=200&clcategories=Category:Recipes&piprop=thumbnail&pithumbsize=600&gsrsearch='+encodeURIComponent(q+' incategory:Recipes'));
+  const w=queryWords(q);return Object.values((await r.json()).query?.pages||{}).sort((x,y)=>x.index-y.index).map((p,i)=>{const title=p.title.replace(/^Cookbook:/,'');return{title,link:'https://en.wikibooks.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_')),img:safeUrl(p.thumbnail?.source||''),big:'',site:name,i,score:titleScore(title,w)}});
+}
+async function searchSite([name,host],q,order='relevance',exact=false,mentions=false){
+  if(host==='en.wikibooks.org')return wikiSearch(name,q);
   const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
   try{
     const res=await fetch(`https://${host}/wp-json/wp/v2/posts?search=${encodeURIComponent(q)}&per_page=${exact?16:6}&orderby=${order}&_embed=wp:featuredmedia&_fields=title,link,_links,_embedded`,{signal:c.signal});if(!res.ok)throw Error('status '+res.status);
-    const words=(q.match(/[\p{L}]{3,}/gu)||[q]).filter(w=>!/^(recipe|recept|with|and|met|the|voor)s?$/i.test(w)).map(stem);
+    const words=queryWords(q);
     return(await res.json()).map((p,i)=>{
       const m=p._embedded?.['wp:featuredmedia']?.[0]||{},big=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=900&&x.source_url).sort((x,y)=>x.width-y.width)[0],z=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=480&&x.source_url).sort((x,y)=>x.width-y.width)[0],title=plain(p.title?.rendered),have=title.split(/[^\p{L}]+/u).map(stem);
-      return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:words.length?words.filter(w=>have.some(h=>exact?h===w:h.startsWith(w))).length/words.length:0};
-    }).filter(x=>x.link&&x.title&&x.score>0&&!/^\d+\b|best .*recipes$|roundup|giveaway/i.test(x.title));
+      return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:exact?+words.every(w=>have.includes(w)):titleScore(title,words)};
+    }).filter(x=>x.link&&x.title&&(x.score>0||mentions)&&!/^\d+\b|^what (is|are)\b|best .*recipes$|roundup|giveaway/i.test(x.title));
   }finally{clearTimeout(t)}
 }

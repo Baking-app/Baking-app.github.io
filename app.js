@@ -97,13 +97,23 @@ const partRow=(kind,k,act,on)=>{const p=PARTS[kind][k];return`<button class="row
 let look={q:'',hits:[],left:0,failed:0,job:0};
 function foundHtml(){
   const{q,hits,left,failed}=look;if(!q)return'';
-  const mine=S.recipes.filter(r=>{const t=(r.title.match(/\p{L}+/gu)||[]).map(stem);return(q.match(/\p{L}+/gu)||[q]).map(stem).filter(w=>!/^(recipe|recept)$/.test(w)).every(w=>t.some(x=>x.startsWith(w)))}).slice(0,6);
-  return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}<h2>Results for “${esc(q)}”</h2>${hits.length?cards(hits,'hit'):left?'':`<p class="soft" style="margin-bottom:12px">${failed===SITES.length?'The search needs an internet connection. Check it and try again.':'Nothing found. Try a shorter or English search word.'}</p>`}${left?'<p class="soft">Searching baking sites…</p>':''}<a class="btn alt wide" style="margin-top:6px" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe'))}">Search on Pinterest</a><p class="small soft" style="margin-top:8px">Found a pin you like? Copy its link and paste it in the search box.</p></div>`;
+  const w=queryWords(q).concat(queryWords(english(q))),mine=S.recipes.filter(r=>titleScore(r.title,queryWords(q))===1||titleScore(r.title,queryWords(english(q)))===1).slice(0,6);
+  const good=hits.filter(h=>h.score===1),rest=hits.filter(h=>h.score<1),more=good.length<12?rest.slice(0,12):[],web=encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe')),one=w.length<=2;
+  look.shown=[...good,...more];
+  return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}
+  ${good.length?`<h2>${good.length} ${good.length===1?'result':'results'} for “${esc(q)}”</h2>${cards(good,'hit')}`:left?`<h2>Searching for “${esc(q)}”</h2>`:''}
+  ${more.length&&!left?`<h2 style="margin-top:${good.length?34:0}px">${one&&more.every(h=>!h.score)?`Recipes that mention “${esc(q)}”`:'Close matches'}</h2><div class="cards">${more.map((p,i)=>card(p,good.length+i,'hit')).join('')}</div>`:''}
+  ${left?`<p class="soft" style="margin-top:18px">Looking further…</p>`:!look.shown.length?`<h2>Nothing for “${esc(q)}”</h2><p class="soft">${failed>=SITES.length&&failed===look.asked?'The search needs an internet connection. Check it and try again.':'Try another spelling or the English name, or look on the whole web.'}</p>`:''}
+  <div class="more"><a class="btn alt" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${web}">Pinterest</a><a class="btn alt" data-act="pinterest" target="_blank" rel="noopener" href="https://www.google.com/search?q=${web}">Whole web</a></div><p class="small soft" style="margin-top:10px">Found something there? Copy its link and paste it in the search box.</p></div>`;
 }
 function searchAll(q){
-  const job=look.job+1;look={q,hits:[],left:SITES.length,failed:0,job};
+  const job=look.job+1,clean=q.replace(/\b(recipes?|recept(en)?)\b/gi,' ').replace(/\s+/g,' ').trim()||q,en=english(clean);
+  look={q,hits:[],left:SITES.length,failed:0,asked:SITES.length,job,shown:[]};
   render();const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
-  let t;SITES.forEach(s=>searchSite(s,q).then(h=>{if(look.job!==job)return;look.hits=[...look.hits,...h].sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,40)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;clearTimeout(t);if(look.left)t=setTimeout(paint,350);else paint()}));
+  let t;const ask=(list,wide)=>list.map(s=>{const w=s[1].endsWith('.nl')?clean:en;return searchSite(s,w,'relevance',false,true).then(h=>{if(look.job!==job)return;const seen=new Set(look.hits.map(x=>x.link));look.hits=[...look.hits,...h.filter(x=>!seen.has(x.link))].sort((a,b)=>b.score-a.score||a.i-b.i)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;
+    if(!wide&&!look.left&&look.hits.filter(h=>h.score===1).length<24){look.left=WORLD.length;look.asked+=WORLD.length;ask(WORLD,true)}
+    clearTimeout(t);if(look.left)t=setTimeout(paint,400);else{look.hits=[...look.hits.filter(h=>h.score===1).slice(0,60),...look.hits.filter(h=>h.score<1).slice(0,30)];paint()}})});
+  ask(SITES,false);
 }
 const THEMES=[['Cakes','cake'],['Tarts','tart',1],['Bread','bread',1],['Cookies','cookies'],['Brioche','brioche',1],['Chocolate','chocolate'],['Cheesecake','cheesecake'],['Croissants','croissant',1],['Macarons','macaron',1]];
 let theme=Math.floor(Date.now()/864e5)%5;const themed={};
@@ -283,7 +293,7 @@ const A={
   addboard:()=>sheet('Connect a Pinterest board',`<p class="soft">In Pinterest, open your board, tap Share and copy the link. The board has to be public. A link to your profile works too.</p><form data-form="board" style="margin-top:16px"><label class="field"><span>Board link</span><input type="text" inputmode="url" name="u" placeholder="https://www.pinterest.com/name/baking" autocomplete="off"></label><button class="btn wide">Connect board</button><p id="berr" role="alert" style="margin-top:12px;color:var(--cherry)"></p></form>`),
   board:d=>{S.bi=+d.i;save();render()},
   rmboard:()=>{S.boards.splice(S.bi||0,1);S.bi=0;save();render()},
-  hit:d=>openHit(look.hits[d.i]),
+  hit:d=>openHit(look.shown[d.i]),
   brow:d=>openHit(themed[theme].list[d.i]),
   theme:d=>{theme=+d.i;$$('.tabs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===theme));$('#browse').innerHTML=browseHtml();loadBrowse()},
   clear:()=>{look={...look,q:'',hits:[],left:0,job:look.job+1};render()},
