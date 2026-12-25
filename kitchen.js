@@ -286,6 +286,6 @@ async function searchSite([name,host],q,order='relevance',exact=false,mentions=f
     return(await res.json()).map((p,i)=>{
       const m=p._embedded?.['wp:featuredmedia']?.[0]||{},big=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=900&&x.source_url).sort((x,y)=>x.width-y.width)[0],z=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=480&&x.source_url).sort((x,y)=>x.width-y.width)[0],title=plain(p.title?.rendered),have=title.split(/[^\p{L}]+/u).map(stem);
       return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:exact?+words.every(w=>have.includes(w)):titleScore(title,words)};
-    }).filter(x=>x.link&&x.title&&(x.score>0||mentions)&&!/^\d+\b|^what (is|are)\b|best .*recipes$|roundup|giveaway|travelogue|gift guide/i.test(x.title));
+    }).filter(x=>x.link&&x.title&&(x.score>0||mentions)&&!/^\d+\b|^what (is|are)\b|best .*recipes$|roundup|giveaway|travelogue|\bresort\b|\brestaurant\b|gift guide/i.test(x.title));
   }finally{clearTimeout(t)}
 }
