@@ -105,7 +105,7 @@ function searchAll(q){
   render();const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
   let t;SITES.forEach(s=>searchSite(s,q).then(h=>{if(look.job!==job)return;look.hits=[...look.hits,...h].sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,40)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;clearTimeout(t);if(look.left)t=setTimeout(paint,350);else paint()}));
 }
-const THEMES=[['Cakes','cake'],['Tarts','tart'],['Bread','bread'],['Cookies','cookies'],['Brioche','brioche'],['Chocolate','chocolate'],['Cheesecake','cheesecake'],['Croissants','croissant'],['Macarons','macaron']];
+const THEMES=[['Cakes','cake'],['Tarts','tart',1],['Bread','bread',1],['Cookies','cookies'],['Brioche','brioche',1],['Chocolate','chocolate'],['Cheesecake','cheesecake'],['Croissants','croissant',1],['Macarons','macaron',1]];
 let theme=Math.floor(Date.now()/864e5)%5;const themed={};
 const iosHint=()=>isIOS&&!standalone&&!S.hint?`<div class="sec"><div class="note" style="margin:0"><h3>Put Crumb on your home screen first</h3><p>Tap Safari’s Share button, then “Add to Home Screen”. The home screen app keeps its own recipes, so start saving there and not here.</p><button class="link" data-act="hint">Got it</button></div></div>`:'';
 V.find=()=>{const b=S.bake&&rec(S.bake.id);
@@ -123,9 +123,9 @@ function browseHtml(){const t=themed[theme];if(t?.list.length)return cards(t.lis
 function loadBrowse(){
   const n=theme;if(themed[n]&&(themed[n].list.length||themed[n].left))return;const t=themed[n]={list:[],left:SITES.length};let all=[];
   // wait for all sites, but no longer than 2.5 seconds, so pictures don't jump around
-  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,13);if(theme===n&&$('#browse')&&(t.list.length||!t.left))$('#browse').innerHTML=browseHtml()};
+  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,13);if(t.list.length>1&&t.list.length%2===0)t.list.pop();if(theme===n&&$('#browse')&&(t.list.length||!t.left))$('#browse').innerHTML=browseHtml()};
   const tm=setTimeout(()=>{if(all.length>5)show()},2500);
-  SITES.forEach(s=>searchSite(s,THEMES[n][1],'date').then(h=>all.push(...h.filter(x=>!/^how to|\btips\b|\bguide\b|\bvs\b|round-?up|\bbest\b.*\bfor\b/i.test(x.title)).map((x,i)=>({...x,i}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
+  SITES.forEach(s=>searchSite(s,THEMES[n][1],THEMES[n][2]?'relevance':'date',true).then(h=>all.push(...h.filter(x=>!/^(how|what|why)\b|\btips\b|\bguide\b|\bvs\b|round-?up|to bake\b|gathering|\bpudding\b|\b(ice cream|pancakes?)\b/i.test(x.title)).map((x,i,o)=>({...x,i:(i+Math.floor(Date.now()/864e5))%o.length}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
 }
 const savedAs=u=>u&&S.recipes.find(r=>r.src===u);
 const grid=(a,act)=>`<div class="pins">${a.map((p,i)=>`<button data-act="${act}" data-i="${i}"><img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer"><b>${esc(p.title||'Untitled pin')}</b>${p.site?`<span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span>`:''}</button>`).join('')}</div>`;

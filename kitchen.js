@@ -261,14 +261,14 @@ function buildCake(c){
 // ---------- recipe search across baking sites that allow it ----------
 const SITES=[['Laura’s Bakery','www.laurasbakery.nl'],['David Lebovitz','www.davidlebovitz.com'],['The Perfect Loaf','www.theperfectloaf.com'],['Pardon Your French','www.pardonyourfrench.com'],['Pies and Tacos','www.piesandtacos.com'],['The Flavor Bender','www.theflavorbender.com'],['Smitten Kitchen','smittenkitchen.com'],['Handle the Heat','handletheheat.com'],['Bake With Zoha','bakewithzoha.com'],['Life Love and Sugar','www.lifeloveandsugar.com'],['Bigger Bolder Baking','www.biggerbolderbaking.com']];
 const stem=w=>w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/(?<=\w{3})(?:ies|y)$/,'i').replace(/(?<=\w{3})s$/,'');
-async function searchSite([name,host],q,order='relevance'){
+async function searchSite([name,host],q,order='relevance',exact=false){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
   try{
-    const res=await fetch(`https://${host}/wp-json/wp/v2/posts?search=${encodeURIComponent(q)}&per_page=6&orderby=${order}&_embed=wp:featuredmedia&_fields=title,link,_links,_embedded`,{signal:c.signal});if(!res.ok)throw Error('status '+res.status);
+    const res=await fetch(`https://${host}/wp-json/wp/v2/posts?search=${encodeURIComponent(q)}&per_page=${exact?16:6}&orderby=${order}&_embed=wp:featuredmedia&_fields=title,link,_links,_embedded`,{signal:c.signal});if(!res.ok)throw Error('status '+res.status);
     const words=(q.match(/[\p{L}]{3,}/gu)||[q]).filter(w=>!/^(recipe|recept|with|and|met|the|voor)s?$/i.test(w)).map(stem);
     return(await res.json()).map((p,i)=>{
       const m=p._embedded?.['wp:featuredmedia']?.[0]||{},big=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=900&&x.source_url).sort((x,y)=>x.width-y.width)[0],z=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=480&&x.source_url).sort((x,y)=>x.width-y.width)[0],title=plain(p.title?.rendered),have=title.split(/[^\p{L}]+/u).map(stem);
-      return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:words.length?words.filter(w=>have.some(h=>h.startsWith(w))).length/words.length:0};
+      return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:words.length?words.filter(w=>have.some(h=>exact?h===w:h.startsWith(w))).length/words.length:0};
     }).filter(x=>x.link&&x.title&&x.score>0&&!/^\d+\b|best .*recipes$|roundup|giveaway/i.test(x.title));
   }finally{clearTimeout(t)}
 }
