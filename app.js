@@ -2,7 +2,7 @@
 const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const P={check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',book:'<path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2z"/><path d="M5 18a2 2 0 012-2h12"/>',diary:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.500-2.500h5L16 6"/>',help:'<path d="M5 13h14l-1.500 7h-11z"/><path d="M12 13V4M9 4h6"/>',back:'<path d="M15 5l-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',heart:'<path d="M12 20S4 15 4 9a4.300 4.300 0 018-2 4.300 4.300 0 018 2c0 6-8 11-8 11z"/>',star:'<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',down:'<path d="M6 9l6 6 6-6"/>',say:'<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4 4 0 010 6"/>',dots:'<circle cx="5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="19" cy="12" r=".6"/>'};
+const P={next:'<path d="M9 5l7 7-7 7"/>',swap:'<path d="M4 9h14l-4-4M20 15H6l4 4"/>',check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',home:'<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',find:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',book:'<path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2z"/><path d="M5 18a2 2 0 012-2h12"/>',diary:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.500-2.500h5L16 6"/>',help:'<path d="M5 13h14l-1.500 7h-11z"/><path d="M12 13V4M9 4h6"/>',back:'<path d="M15 5l-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',heart:'<path d="M12 20S4 15 4 9a4.300 4.300 0 018-2 4.300 4.300 0 018 2c0 6-8 11-8 11z"/>',star:'<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',down:'<path d="M6 9l6 6 6-6"/>',say:'<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4 4 0 010 6"/>',dots:'<circle cx="5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="19" cy="12" r=".6"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 // Little drawings for recipes without a photo
@@ -66,7 +66,7 @@ const row=(r,sub)=>`<a class="row" href="#r/${r.id}"><span class="pic">${pic(r)}
 const isIOS=/iPhone|iPad/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 
 // ---------- pages ----------
-const TIMES=[[120,'two hours'],[420,'an afternoon'],[9999,'the whole weekend']];
+const TIMES=[[120,'Up to 2 hours'],[420,'Up to 7 hours'],[9999,'Any time']];
 function matches(){
   const have=new Set(S.have);
   return S.recipes.filter(r=>r.ing.length&&totalMins(r)<=S.time).map(r=>{
@@ -82,14 +82,15 @@ function drawCake(c){
   const cover=t?`<path d="M${x-t} ${bot}V${y-t+4}q0-4 4-4H${x+W+t-4}q4 0 4 4V${bot}z" fill="${cov.col}" stroke="#7D0B1E" stroke-width="${c.cover==='mirror'?1.5:0}"/>`:'';
   return`<svg viewBox="0 ${Math.min(70,y-18)} 340 ${200-Math.min(70,y-18)}" role="img" aria-label="Your cake in cross-section">${cover}${o}<path d="M${x-22} ${bot+3}h${W+44}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M158 ${bot+5}h24l5 23h-34z" fill="#fff"/></svg>`;
 }
-const lc=t=>t.startsWith('Swiss')?t:t.toLowerCase();
-const cakeWords=c=>{const s=(act,t)=>`<span role="button" tabindex="0" data-act="${act}">${esc(t)}</span>`;return`${s('csize',c.a+' cm')}, ${s('csize',c.n+' layers')} of ${s('cbase',PARTS.base[c.base].name.toLowerCase())}, filled with ${s('cfill',c.fills.map(k=>PARTS.fill[k].name.toLowerCase()).join(' and '))}, finished with ${s('ccover',c.cover==='none'?'nothing':lc(PARTS.cover[c.cover].name))}.`};
+const cakeRows=c=>{
+  const row=(act,l,v,cols)=>`<button class="set" data-act="${act}"><span class="k">${l}</span><span class="v">${esc(v)}</span><span class="sws">${cols.filter(Boolean).map(x=>`<i style="background:${x}"></i>`).join('')}</span>${ic('next')}</button>`;
+  return row('csize','Size',`${c.a} cm, ${c.n} layers`,[])+row('cbase','Layers',PARTS.base[c.base].name,[PARTS.base[c.base].col])+row('cfill','Filling',c.fills.map((k,i)=>i?PARTS.fill[k].name.toLowerCase():PARTS.fill[k].name).join(', '),c.fills.map(k=>PARTS.fill[k].col))+row('ccover','Finish',c.cover==='none'?'None':PARTS.cover[c.cover].name,[PARTS.cover[c.cover].col])};
 V.home=()=>{
-  const h=S.have.map(k=>ING.find(i=>i.key===k)?.label).filter(Boolean),m=matches(),b=S.bake&&rec(S.bake.id);
-  const list=h.length?(h.length>3?h.slice(0,3).join(', ')+` and ${h.length-3} more`:h.length>1?h.slice(0,-1).join(', ')+' and '+h[h.length-1]:h[0]):'an empty cupboard';
-  return`<div class="top cake"><h1>Design a cake</h1><div id="cake">${drawCake(S.cake)}</div><p class="say" id="cwords">${cakeWords(S.cake)}</p><button class="btn wide" style="margin-top:20px" data-act="cmake">Write the recipe</button></div>
-  ${b?`<div class="sec"><a class="btn wide" href="#bake/${b.id}">Continue ${esc(b.title)}</a></div>`:''}
-  <div class="sec"><h2>Or bake with what’s in</h2><p class="say sm">I’ve got <span role="button" tabindex="0" data-act="time">${TIMES.find(t=>t[0]===S.time)[1]}</span> and <span role="button" tabindex="0" data-act="have">${esc(list)}</span>.</p><div style="margin-top:8px">${m.slice(0,4).map(({r,miss})=>row(r,miss.length?`Still need ${esc(miss.slice(0,3).join(', '))}${miss.length>3?` and ${miss.length-3} more`:''}`:`<span class="good">You have everything</span>`)).join('')||'<p class="soft">None of your recipes fit in that time. Tap the time to change it.</p>'}</div></div>
+  const m=matches(),b=S.bake&&rec(S.bake.id),n=S.have.length;
+  return`<div class="top cake"><h1>Design a cake</h1><div id="cake">${drawCake(S.cake)}</div></div>
+  <div class="sec sets"><div id="cwords">${cakeRows(S.cake)}</div><button class="btn wide" data-act="cmake">Create recipe</button></div>
+  ${b?`<div class="sec"><a class="btn alt wide" href="#bake/${b.id}">Continue ${esc(b.title)}</a></div>`:''}
+  <div class="sec"><h2>Bake from your kitchen</h2><div class="chips"><button class="chip" data-act="have">${n} ${n===1?'ingredient':'ingredients'}${ic('down')}</button><button class="chip" data-act="time">${TIMES.find(t=>t[0]===S.time)?.[1]||'Any time'}${ic('down')}</button></div><div style="margin-top:8px">${m.slice(0,4).map(({r,miss})=>row(r,miss.length?`Needs ${esc(miss.slice(0,2).join(', '))}${miss.length>2?` and ${miss.length-2} more`:''}`:`<span class="good">You have everything</span>`)).join('')||'<p class="soft">None of your recipes fit in that time.</p>'}</div></div>
   ${isIOS&&!standalone&&!S.hint?`<div class="sec"><div class="note" style="margin:0"><h3>Put Crumb on your home screen first</h3><p>Tap Safari’s Share button, then “Add to Home Screen”. The home screen app keeps its own recipes, so start saving there and not here.</p><button class="link" data-act="hint">Got it</button></div></div>`:''}`;
 };
 const partRow=(kind,k,act,on)=>{const p=PARTS[kind][k];return`<button class="row" data-act="${act}" data-k="${k}" aria-pressed="${on}"><span class="dot" style="background:${p.col||'transparent'}"></span><div><h3>${esc(p.name)}</h3><p class="small soft">${p.tip}</p></div>${on?ic('check'):''}</button>`};
@@ -140,12 +141,15 @@ function drawTin(r){
 const tinSvg=r=>{const d=drawTin(r);return`<svg class="draw" viewBox="0 0 340 264" role="img" aria-label="Your tin, drawn to scale"><g id="tinb">${d.body}</g><g class="knob" transform="${d.at}"><circle r="28" fill="transparent"/><circle r="15" fill="#C4122F" stroke="#fff" stroke-width="3"/><path d="M-5-5L5 5M5 1v4H1M-5-1v-4h4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg>`};
 function tinMsg(r){const f=factor(r);if(Math.abs(f-1)<.02&&(r.high||1)===1)return'The same size as the recipe uses. Drag the red knob to match your own tin.';return`${f>1?`${Math.round((f-1)*100)}% more`:`${Math.round((1-f)*100)}% less`} of everything than the recipe (dotted line), ${(r.high||1)===1?'for the same height':(r.high>1?'for a taller bake, so go 10 °C lower and longer':'for a flatter bake, so it will be done sooner')}.`}
 const slider=(n,l,v)=>`<label class="small">${l}<input type="range" min="10" max="40" value="${v}" data-tin="${n}"></label>`;
+let scaleOpen=false;
+const scaleNow=r=>r.tin?tinName(r.mine||r.tin)+((r.high||1)!==1?`, ${Math.round(r.high*100)}% height`:''):[.5,1,1.5,2,3].includes(r.mult||1)?`${r.mult===.5?'½':r.mult===1.5?'1½':r.mult||1}×`:Math.round(totalWeight(r,r.mult))+' g';
+const scaleBox=(r,l,x)=>`<details class="tin" ${scaleOpen?'open':''}><summary><span class="k">${l}</span><span class="v" id="now">${scaleNow(r)}</span>${ic('down')}</summary><div class="in">${x}</div></details>`;
 function tinBox(r){
-  if(!r.tin)return`<section class="tin"><h2>How much?</h2><div class="seg" style="margin-top:14px">${[.5,1,1.5,2,3].map(m=>`<button data-act="mult" data-m="${m}" aria-pressed="${(r.mult||1)===m}">${m===.5?'½':m===1.5?'1½':m}×</button>`).join('')}</div>${totalWeight(r,1)>50?`<label class="field" style="margin:16px 0 0"><span>Or scale to a total weight, in grams</span><input type="number" inputmode="numeric" id="tw" value="${Math.round(totalWeight(r,factor(r)))}"></label>`:''}<button class="link small" data-act="settin">This recipe uses a tin or ring</button></section>`;
-  const t=r.mine||r.tin;return`<section class="tin"><h2>Fit it to your tin</h2><div id="draw">${tinSvg(r)}</div><div class="seg"><button data-act="shape" data-s="round" aria-pressed="${t.s==='round'}">Round</button><button data-act="shape" data-s="rect" aria-pressed="${t.s==='rect'}">Rectangle</button></div><div style="margin-top:10px">${t.s==='round'?slider('a','Across',t.a):slider('a','Long side',t.a)+slider('b','Short side',t.b)}<label class="small">Height, <span id="hv">${Math.round((r.high||1)*100)}%</span><input type="range" min="50" max="200" step="5" value="${Math.round((r.high||1)*100)}" id="high"></label></div><p id="tinmsg" class="small">${tinMsg(r)}</p><button class="link small" data-act="settin">Recipe’s tin is wrong? Change it</button></section>`;
+  if(!r.tin)return scaleBox(r,'Quantity',`<div class="seg">${[.5,1,1.5,2,3].map(m=>`<button data-act="mult" data-m="${m}" aria-pressed="${(r.mult||1)===m}">${m===.5?'½':m===1.5?'1½':m}×</button>`).join('')}</div>${totalWeight(r,1)>50?`<label class="field" style="margin:16px 0 0"><span>Or scale to a total weight, in grams</span><input type="number" inputmode="numeric" id="tw" value="${Math.round(totalWeight(r,factor(r)))}"></label>`:''}<button class="link small" data-act="settin">This recipe uses a tin or ring</button>`);
+  const t=r.mine||r.tin;return scaleBox(r,'Tin',`<div id="draw">${tinSvg(r)}</div><div class="seg"><button data-act="shape" data-s="round" aria-pressed="${t.s==='round'}">Round</button><button data-act="shape" data-s="rect" aria-pressed="${t.s==='rect'}">Rectangle</button></div><div style="margin-top:10px">${t.s==='round'?slider('a','Across',t.a):slider('a','Long side',t.a)+slider('b','Short side',t.b)}<label class="small">Height, <span id="hv">${Math.round((r.high||1)*100)}%</span><input type="range" min="50" max="200" step="5" value="${Math.round((r.high||1)*100)}" id="high"></label></div><p id="tinmsg" class="small">${tinMsg(r)}</p><button class="link small" data-act="settin">Change the recipe’s own tin</button>`);
 }
 const ticks=new Set();
-function ingList(r){const f=factor(r),pc=bakers(r),mode=S.units==='pct'&&!pc?'metric':S.units;return r.ing.map((x,n)=>{const s=show(x,f,mode,pc&&pc.fl);if(s.i.head)return`<li class="h">${esc(s.i.head)}</li>`;const sw=r.swaps&&r.swaps[n],k=s.i.k&&SWAPS[s.i.k.key]&&!(s.i.k.key==='egg'&&/white|yolk/i.test(s.name));return`<li><button class="tick ${ticks.has(r.id+n)?'done':''}" data-act="tick" data-n="${n}" aria-pressed="${ticks.has(r.id+n)}"><span class="amt">${s.amt}</span><span>${sw?`<s>${esc(s.name)}</s><span class="swapped">${esc(swapText(r,n,sw))}</span>`:esc(s.name)}</span></button>${k?`<button class="sw" data-act="swap" data-n="${n}" aria-label="Swap ${esc(s.name)}">Swap</button>`:''}</li>`}).join('')}
+function ingList(r){const f=factor(r),pc=bakers(r),mode=S.units==='pct'&&!pc?'metric':S.units;return r.ing.map((x,n)=>{const s=show(x,f,mode,pc&&pc.fl);if(s.i.head)return`<li class="h">${esc(s.i.head)}</li>`;const sw=r.swaps&&r.swaps[n],k=s.i.k&&SWAPS[s.i.k.key]&&!(s.i.k.key==='egg'&&/white|yolk/i.test(s.name));return`<li><button class="tick ${ticks.has(r.id+n)?'done':''}" data-act="tick" data-n="${n}" aria-pressed="${ticks.has(r.id+n)}"><span class="amt">${s.amt}</span><span>${sw?`<s>${esc(s.name)}</s><span class="swapped">${esc(swapText(r,n,sw))}</span>`:esc(s.name)}</span></button>${k?`<button class="sw" data-act="swap" data-n="${n}" aria-label="Swap ${esc(s.name)}">${ic('swap')}</button>`:''}</li>`}).join('')}
 const weightLine=r=>{const w=totalWeight(r,factor(r)),b=bakers(r);return[w>50?`Total ${Math.round(w)} g`:'',b&&b.hyd?`hydration ${b.hyd}%`:''].filter(Boolean).join(', ')};
 function diff(r){
   const o=r.root&&rec(r.root);if(!o)return[];const key=x=>{const i=parseIng(x);return i.head?null:(i.name||x).toLowerCase()},out=[],left=o.ing.filter(key);
@@ -157,12 +161,12 @@ function stepHtml(s,n){const t=metricStepIf(s);let o='',p=0;times(t).filter(x=>x
 V.r=id=>{
   const r=rec(id);if(!r)return V.book();const last=bakesOf(id).find(b=>b.note),pc=bakers(r),fam=S.recipes.filter(x=>(x.root||x.id)===(r.root||r.id)),df=diff(r),isDraft=draft===r;
   return`<div class="hero">${pic(r)}<nav><button class="round" data-act="back" aria-label="Back">${ic('back')}</button>${isDraft?'':`<span style="display:flex;gap:8px"><button class="round ${r.fav?'on':''}" data-act="heart" aria-label="Favourite" aria-pressed="${!!r.fav}">${ic('heart')}</button><button class="round" data-act="more" aria-label="More options">${ic('dots')}</button></span>`}</nav></div>
-  <div class="sec" style="padding-top:20px"><h1>${esc(r.title)}</h1><p class="meta">${r.steps.length?`<span>${dur(totalMins(r))}</span>`:''}${r.makes?`<span>${esc(r.makes)}</span>`:''}${r.src?`<a href="${esc(safeUrl(r.src))}" target="_blank" rel="noopener">${esc(new URL(r.src).hostname.replace('www.',''))}</a>`:''}</p>${last?`<div class="note"><b>From last time (${day(last.at)})</b><br>${esc(last.note)}</div>`:''}</div>
+  <div class="sec" style="padding-top:20px"><h1>${esc(r.title)}</h1><p class="meta">${r.steps.length?(isDraft?`<span>${dur(totalMins(r))}</span>`:`<button class="plan-btn" data-act="plan" aria-label="${dur(totalMins(r))}, plan when to start">${ic('clock')}${dur(totalMins(r))}</button>`):''}${r.makes?`<span>${esc(r.makes)}</span>`:''}${r.src?`<a href="${esc(safeUrl(r.src))}" target="_blank" rel="noopener">${esc(new URL(r.src).hostname.replace('www.',''))}</a>`:''}</p>${last?`<div class="note"><b>From last time (${day(last.at)})</b><br>${esc(last.note)}</div>`:''}</div>
   ${fam.length>1?`<div class="sec"><h2>Versions</h2><div class="scroll">${fam.map((x,i)=>{const b=bakesOf(x.id)[0];return`<a class="chip" href="#r/${x.id}" ${x===r?'aria-current="true"':''}>${esc(x.ver||'Original')}${b?` ${b.stars}★`:''}</a>`}).join('')}</div>${r.root?`<div style="margin-top:12px">${df.length?`<p class="small soft">Changed from the original</p><ul class="diff">${df.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="soft">Still the same as the original. Edit it to try something.</p>'}</div>`:''}</div>`:''}
   ${r.ing.length?tinBox(r):''}
   <div class="sec"><h2>Ingredients</h2>${r.ing.length?`<div class="seg"><button data-act="units" data-u="metric" aria-pressed="${S.units==='metric'}">Grams</button>${pc?`<button data-act="units" data-u="pct" aria-pressed="${S.units==='pct'}">Baker’s %</button>`:''}<button data-act="units" data-u="as" aria-pressed="${S.units==='as'}">As written</button></div><p class="small soft" id="wt" style="margin-top:10px">${weightLine(r)}</p><ul class="ing" id="ing">${ingList(r)}</ul>`:`<p class="soft">This page didn’t give up its recipe. Open it, copy the ingredients and steps, then add them here.</p><div class="chips" style="margin-top:14px"><button class="btn" data-act="edit">Add the recipe</button></div>`}</div>
-  ${r.steps.length?`<div class="sec"><h2>Method</h2><p class="small soft">Tap a time to start its timer.</p><ol class="steps">${r.steps.map((s,n)=>`<li><span>${stepHtml(s,n)}</span></li>`).join('')}</ol></div>`:''}
-  ${isDraft?`<div class="start"><button class="btn" data-act="keep">Save to my recipes</button></div>`:r.steps.length?`<div class="start"><button class="btn alt" data-act="plan" aria-label="Plan when to start">${ic('clock')}Plan</button><a class="btn alt" href="#bake/${r.id}">Step view</a><button class="btn" data-act="finish">Log bake</button></div>`:''}`;
+  ${r.steps.length?`<div class="sec"><h2>Method</h2><ol class="steps">${r.steps.map((s,n)=>`<li><span>${stepHtml(s,n)}</span></li>`).join('')}</ol></div>`:''}
+  ${isDraft?`<div class="start"><button class="btn" data-act="keep">Save to my recipes</button></div>`:r.steps.length?`<div class="start"><a class="btn alt" href="#bake/${r.id}">Step view</a><button class="btn" data-act="finish">Log bake</button></div>`:''}`;
 };
 V.edit=id=>{const r=id==='new'?(draft&&draft.id==='new'?draft:{title:'',ing:[],steps:[]}):rec(id);if(!r)return V.book();
   return`<div class="top"><button class="link" data-act="back" style="color:var(--ink)">${ic('back')}Back</button><h1>${id==='new'?'New recipe':'Edit recipe'}</h1>${id==='new'||!r.ing.length?`<button class="btn alt" style="margin-top:16px" data-act="pastetext">Paste a whole recipe</button>`:''}</div>
@@ -225,7 +229,7 @@ async function runImport(link,pin){
 
 // ---------- actions ----------
 const cur=()=>{const [v,id]=location.hash.slice(1).split('/');return{v:v||'home',id}};
-const paintCake=()=>{$('#cake').innerHTML=drawCake(S.cake);$('#cwords').innerHTML=cakeWords(S.cake);save()};
+const paintCake=()=>{$('#cake').innerHTML=drawCake(S.cake);$('#cwords').innerHTML=cakeRows(S.cake);save()};
 const pickPart=(t,kind,act,sel)=>sheet(t,Object.keys(PARTS[kind]).map(k=>partRow(kind,k,act,sel.includes(k))).join(''));
 const A={
   csize:()=>sheet('Size and layers',`<label class="field"><span>Ring, <span id="csizev" style="display:inline">${S.cake.a}</span> cm</span><input type="range" id="csize" min="12" max="32" value="${S.cake.a}"></label><label class="field"><span><span id="clayv" style="display:inline">${S.cake.n}</span> layers</span><input type="range" id="clay" min="2" max="5" value="${S.cake.n}"></label><button class="btn wide" data-act="close">Done</button>`),
@@ -240,9 +244,9 @@ const A={
   close:()=>{job++;closeSheet()},
   back:()=>history.length>1?history.back():go('home'),
   hint:()=>{S.hint=1;save();render()},
-  time:()=>sheet('How much time do you have?',TIMES.map(([m,l])=>`<button class="row" data-act="settime" data-m="${m}"><h3>${l[0].toUpperCase()+l.slice(1)}</h3></button>`).join('')),
+  time:()=>sheet('Time',TIMES.map(([m,l])=>`<button class="row" data-act="settime" data-m="${m}"><h3>${l}</h3></button>`).join('')),
   settime:d=>{S.time=+d.m;save();closeSheet();render()},
-  have:()=>sheet('What’s in the kitchen?',`<div class="chips">${ING.filter(i=>i.p).sort((a,b)=>a.label.localeCompare(b.label)).map(i=>`<button class="chip" data-act="toggle" data-k="${i.key}" aria-pressed="${S.have.includes(i.key)}">${i.label}</button>`).join('')}</div><button class="btn wide" style="margin-top:20px" data-act="havedone">Show what I can bake</button>`),
+  have:()=>sheet('Your ingredients',`<div class="chips">${ING.filter(i=>i.p).sort((a,b)=>a.label.localeCompare(b.label)).map(i=>`<button class="chip" data-act="toggle" data-k="${i.key}" aria-pressed="${S.have.includes(i.key)}">${i.label}</button>`).join('')}</div><button class="btn wide" style="margin-top:20px" data-act="havedone">Done</button>`),
   toggle:(d,b)=>{const on=S.have.includes(d.k);S.have=on?S.have.filter(x=>x!==d.k):[...S.have,d.k];b.setAttribute('aria-pressed',!on);save()},
   havedone:()=>{closeSheet();render()},
   fav:()=>{filt.fav=!filt.fav;render()},
@@ -290,7 +294,6 @@ document.addEventListener('click',e=>{
   if(e.target===$('#sheet')){job++;return closeSheet()}
   const b=e.target.closest('[data-act]');if(b&&A[b.dataset.act]){$('#toast').classList.remove('on');A[b.dataset.act](b.dataset,b)}
 });
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('span[role=button]')){e.preventDefault();e.target.click()}});
 $('#sheet').addEventListener('cancel',()=>job++);
 let away=0;
 document.addEventListener('submit',async e=>{
@@ -328,7 +331,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='csize'||t.id==='clay'){S.cake[t.id==='csize'?'a':'n']=+t.value;$('#'+t.id+'v').textContent=t.value;paintCake()}
   if(t.dataset.tin){const r=rec(cur().id);r.mine={...(r.mine||r.tin),[t.dataset.tin]:+t.value};tinChanged(r)}
 });
-let st;function tinChanged(r){const w=drawTin(r);$('#tinb').innerHTML=w.body;$('.knob').setAttribute('transform',w.at);$('#tinmsg').textContent=tinMsg(r);$('#ing').innerHTML=ingList(r);$('#wt').textContent=weightLine(r);const t=r.mine||r.tin;$$('[data-tin]').forEach(i=>i.value=t[i.dataset.tin]);clearTimeout(st);st=setTimeout(save,300)}
+let st;function tinChanged(r){const w=drawTin(r);$('#tinb').innerHTML=w.body;$('.knob').setAttribute('transform',w.at);$('#tinmsg').textContent=tinMsg(r);$('#ing').innerHTML=ingList(r);$('#wt').textContent=weightLine(r);$('#now').textContent=scaleNow(r);const t=r.mine||r.tin;$$('[data-tin]').forEach(i=>i.value=t[i.dataset.tin]);clearTimeout(st);st=setTimeout(save,300)}
 let drag;
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.knob')){drag=$('#draw svg').getBoundingClientRect();try{e.target.setPointerCapture(e.pointerId)}catch{};e.preventDefault()}});
 document.addEventListener('pointermove',e=>{if(!drag||!$('#draw'))return;const r=rec(cur().id),t={...(r.mine||r.tin)},s=340/drag.width,x=(e.clientX-drag.left)*s-170,y=(e.clientY-drag.top)*s-132,c=v=>Math.max(10,Math.min(40,Math.round(v)));if(t.s==='round')t.a=c(Math.hypot(x,y)*2/6.1);else{t.a=c(Math.abs(x)*2/6.1);t.b=c(Math.abs(y)*2/6.1)}const o=r.mine||r.tin;if(t.a!==o.a||t.b!==o.b){r.mine=t;tinChanged(r)}});
@@ -336,6 +339,7 @@ document.addEventListener('pointermove',e=>{if(!drag||!$('#draw'))return;const r
 // the knob is redrawn while dragging, so stop the page from scrolling ourselves
 document.addEventListener('touchstart',e=>{if(e.target.closest?.('.knob'))e.preventDefault()},{passive:false});
 document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+document.addEventListener('toggle',e=>{if(e.target.matches?.('details.tin'))scaleOpen=e.target.open},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;paintTimers();if(['bake','r'].includes(cur().v))wake();if(away){away=0;toast('Found a nice one?','pasteclip','Use copied link')}});
 
 // ---------- drawing the page ----------
@@ -349,7 +353,7 @@ function render(keep){
   if(v==='find')loadFind();if(v==='help')conv();
   if(v==='bake'||v==='r')wake();else{lock?.release?.();lock=null;window.speechSynthesis?.cancel()}
 }
-addEventListener('hashchange',()=>{closeSheet();render()});
+addEventListener('hashchange',()=>{scaleOpen=false;closeSheet();render()});
 (async()=>{
   await open();const q=new URLSearchParams(location.search),shared=[q.get('url'),q.get('text'),q.get('title')].find(x=>x&&/https?:\/\//.test(x));
   if(shared)history.replaceState(null,'',location.pathname+'#find');
