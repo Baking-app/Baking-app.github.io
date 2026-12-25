@@ -64,7 +64,7 @@ const starRow=n=>`<span class="st" role="img" aria-label="${n} out of 5 stars">$
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric'});
 const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const full=r=>esc(r.title)+(r.ver?`, ${esc(r.ver.toLowerCase())}`:'');
-const row=(r,sub)=>`<a class="row" href="#r/${r.id}"><span class="pic">${pic(r)}</span><div><h3>${full(r)}</h3><p class="small soft">${sub||dur(totalMins(r))+(r.makes?', '+esc(r.makes):'')}</p></div></a>`;
+const row=(r,sub)=>`<a class="row" href="#r/${r.id}"><span class="pic">${pic(r)}</span><div><h3>${full(r)}</h3><p class="small soft">${sub||dur(totalMins(r))+(r.makes?', '+esc(r.makes):'')}</p>${rateHtml(r.rate)}</div></a>`;
 const isIOS=/iPhone|iPad/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 
 // ---------- pages ----------
@@ -98,10 +98,11 @@ let look={q:'',hits:[],left:0,failed:0,job:0};
 function foundHtml(){
   const{q,hits,left,failed}=look;if(!q)return'';
   const w=queryWords(q).concat(queryWords(english(q))),mine=S.recipes.filter(r=>titleScore(r.title,queryWords(q))===1||titleScore(r.title,queryWords(english(q)))===1).slice(0,6);
-  const good=hits.filter(h=>h.score===1),rest=hits.filter(h=>h.score<1),more=good.length<12?rest.slice(0,12):[],web=encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe')),one=w.length<=2;
+  const byRate=S.sort==='rated'?l=>[...l].sort((x,y)=>rankRate(RATES.get(y.link))-rankRate(RATES.get(x.link))):l=>l;
+  const good=byRate(hits.filter(h=>h.score===1)),rest=hits.filter(h=>h.score<1),more=good.length<12?byRate(rest.slice(0,12)):[],web=encodeURIComponent(q+(/recipe|recept/i.test(q)?'':' recipe')),one=w.length<=2;
   look.shown=[...good,...more];
   return`<div class="sec">${mine.length?`<h2>In your recipes</h2>${mine.map(r=>row(r)).join('')}<div style="height:22px"></div>`:''}
-  ${good.length?`<h2>${good.length} ${good.length===1?'result':'results'} for “${esc(q)}”</h2>${cards(good,'hit')}`:left?`<h2>Searching for “${esc(q)}”</h2>`:''}
+  ${good.length?`<h2>${good.length} ${good.length===1?'result':'results'} for “${esc(q)}”</h2>${good.length+more.length>1?`<div class="seg sort" role="group" aria-label="Sort results"><button data-act="sort" data-s="match" aria-pressed="${S.sort!=='rated'}">Best match</button><button data-act="sort" data-s="rated" aria-pressed="${S.sort==='rated'}">Best rated</button></div>`:''}${S.sort==='rated'&&(left||look.rating)?'<p class="small soft" style="margin-bottom:12px">Collecting ratings…</p>':''}${cards(good,'hit')}`:left?`<h2>Searching for “${esc(q)}”</h2>`:''}
   ${more.length&&!left?`<h2 style="margin-top:${good.length?34:0}px">${one&&more.every(h=>!h.score)?`Recipes that mention “${esc(q)}”`:'Close matches'}</h2><div class="cards">${more.map((p,i)=>card(p,good.length+i,'hit')).join('')}</div>`:''}
   ${left?`<p class="soft" style="margin-top:18px">Looking further…</p>`:!look.shown.length?`<h2>Nothing for “${esc(q)}”</h2><p class="soft">${failed>=SITES.length&&failed===look.asked?'The search needs an internet connection. Check it and try again.':'Try another spelling or the English name, or look on the whole web.'}</p>`:''}
   <div class="more"><a class="btn alt" data-act="pinterest" target="_blank" rel="noopener" href="https://www.pinterest.com/search/pins/?q=${web}">Pinterest</a><a class="btn alt" data-act="pinterest" target="_blank" rel="noopener" href="https://www.google.com/search?q=${web}">Whole web</a></div><p class="small soft" style="margin-top:10px">Found something there? Copy its link and paste it in the search box.</p></div>`;
@@ -112,7 +113,7 @@ function searchAll(q){
   render();const paint=()=>{const f=$('#found');if(f){f.innerHTML=foundHtml();hydrate(f)}};paint();
   let t;const ask=(list,wide)=>list.map(s=>{const w=s[1].endsWith('.nl')?clean:en;return searchSite(s,w,'relevance',false,true).then(h=>{if(look.job!==job)return;const seen=new Set(look.hits.map(x=>x.link));look.hits=[...look.hits,...h.filter(x=>!seen.has(x.link))].sort((a,b)=>b.score-a.score||!a.img-!b.img||a.i-b.i)},()=>{if(look.job===job)look.failed++}).finally(()=>{if(look.job!==job)return;look.left--;
     if(!wide&&!look.left&&look.hits.filter(h=>h.score===1).length<24){look.left=WORLD.length;look.asked+=WORLD.length;ask(WORLD,true)}
-    clearTimeout(t);if(look.left)t=setTimeout(paint,400);else{look.hits=[...look.hits.filter(h=>h.score===1).slice(0,60),...look.hits.filter(h=>h.score<1).slice(0,30)];paint()}})});
+    clearTimeout(t);if(look.left)t=setTimeout(paint,400);else{look.hits=[...look.hits.filter(h=>h.score===1).slice(0,60),...look.hits.filter(h=>h.score<1).slice(0,30)];paint();const s=look;s.rating=1;let last=0;loadRatings(s.hits.filter(h=>h.score===1).concat(s.hits.filter(h=>h.score<1).slice(0,12)),()=>{if(look!==s)return;paintRates();if(S.sort==='rated'&&Date.now()-last>1500){last=Date.now();paint()}}).finally(()=>{if(look!==s)return;s.rating=0;if(S.sort==='rated')paint()})}})});
   ask(SITES,false);
 }
 const THEMES=[['Cakes','cake'],['Tarts','tart',1],['Bread','bread',1],['Cookies','cookies'],['Brioche','brioche',1],['Chocolate','chocolate'],['Cheesecake','cheesecake'],['Croissants','croissant',1],['Macarons','macaron',1]];
@@ -126,14 +127,16 @@ V.find=()=>{const b=S.bake&&rec(S.bake.id);
   <div class="sec tight"><div class="scroll tabs">${THEMES.map(([l],i)=>`<button data-act="theme" data-i="${i}" aria-pressed="${i===theme}">${l}</button>`).join('')}</div><div id="browse">${browseHtml()}</div></div>
   ${S.recipes.length?`<div class="sec"><div class="hd"><h2>Your recipes</h2><a class="link" href="#book">See all</a></div><div class="scroll strip">${S.recipes.slice(0,8).map(r=>`<a href="#r/${r.id}"><span class="pic">${pic(r)}</span><b>${full(r)}</b></a>`).join('')}</div></div>`:''}
   <div class="sec"><h2>From Pinterest</h2>${S.boards.length?`<div class="scroll">${S.boards.map((b,i)=>`<button class="chip" data-act="board" data-i="${i}" aria-pressed="${i===(S.bi||0)}">${esc(b.name)}</button>`).join('')}<button class="chip" data-act="addboard">Add a board</button></div><div id="pins" style="margin-top:14px"><p class="soft">Loading your pins…</p></div>`:`<p class="soft">Connect one of your public boards to see your pins here, and get the recipe behind each one.</p><button class="btn alt" style="margin-top:14px" data-act="addboard">Connect a board</button>`}</div>`}`};
-const card=(p,i,act,lead)=>`<button class="card${lead?' lead':''}" data-act="${act}" data-i="${i}">${p.img?`<img src="${esc(lead&&p.big||p.img)}" alt="" ${lead?'':'loading="lazy"'} referrerpolicy="no-referrer" data-art="${esc(guessArt(p.title))}">`:art(guessArt(p.title))}<b>${esc(p.title)}</b><span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span></button>`;
+const rateHtml=x=>x?`<span class="rate" aria-label="${(+x.a).toFixed(1)} out of 5${x.n?`, ${+x.n} ${x.n===1?'rating':'ratings'}`:''}">${ic('star')}${(+x.a).toFixed(1).replace('5.0','5')}${x.n?`<small>(${+x.n})</small>`:''}</span>`:'';
+const paintRates=()=>$$('[data-rate]').forEach(e=>{const x=RATES.get(e.dataset.rate);if(x)e.innerHTML=rateHtml(x)});
+const card=(p,i,act,lead)=>`<button class="card${lead?' lead':''}" data-act="${act}" data-i="${i}">${p.img?`<img src="${esc(lead&&p.big||p.img)}" alt="" ${lead?'':'loading="lazy"'} referrerpolicy="no-referrer" data-art="${esc(guessArt(p.title))}">`:art(guessArt(p.title))}<b>${esc(p.title)}</b><span class="small soft">${savedAs(p.link)?'Saved':esc(p.site)}</span><span class="rt" data-rate="${esc(p.link)}">${rateHtml(RATES.get(p.link))}</span></button>`;
 const cards=(a,act)=>`<div class="cards">${a.map((p,i)=>card(p,i,act,!i)).join('')}</div>`;
 function browseHtml(){const t=themed[theme];if(t?.list.length)return cards(t.list,'brow');
   return t&&!t.left?'<p class="soft" style="padding:20px 0">New recipes need an internet connection. Your own recipes work without it.</p>':'<div class="cards" aria-label="Loading"><span class="card lead"><i></i></span><span class="card"><i></i></span><span class="card"><i></i></span></div>'}
 function loadBrowse(){
   const n=theme;if(themed[n]&&(themed[n].list.length||themed[n].left))return;const t=themed[n]={list:[],left:SITES.length};let all=[];
   // wait for all sites, but no longer than 2.5 seconds, so pictures don't jump around
-  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,9);if(t.list.length>1&&t.list.length%2===0)t.list.pop();if(theme===n&&$('#browse')&&(t.list.length||!t.left)){$('#browse').innerHTML=browseHtml();hydrate($('#browse'))}};
+  const show=()=>{if(t.list.length)return;const seen=new Set();t.list=all.filter(x=>x.img&&!seen.has(x.title)&&seen.add(x.title)).sort((x,y)=>x.i-y.i).slice(0,9);if(t.list.length>1&&t.list.length%2===0)t.list.pop();loadRatings(t.list,paintRates);if(theme===n&&$('#browse')&&(t.list.length||!t.left)){$('#browse').innerHTML=browseHtml();hydrate($('#browse'))}};
   const tm=setTimeout(()=>{if(all.length>5)show()},2500);
   SITES.forEach(s=>searchSite(s,THEMES[n][1],THEMES[n][2]?'relevance':'date',true).then(h=>all.push(...h.filter(x=>!/^(how|what|why)\b|\btips\b|\bguide\b|\bvs\b|round-?up|to bake\b|gathering|workshop|casserole|french toast|chicken|beef|\bham\b|bacon|garlic|\bpudding\b|\b(ice cream|pancakes?)\b/i.test(x.title)).map((x,i,o)=>({...x,i:(i+Math.floor(Date.now()/864e5))%o.length}))),()=>{}).finally(()=>{if(!--t.left){clearTimeout(tm);show()}}));
 }
@@ -197,14 +200,28 @@ function diff(r){
 }
 // durations in the method are buttons that start a timer
 function stepHtml(s,n){const t=metricStepIf(s);let o='',p=0;times(t).filter(x=>x.len).forEach(x=>{o+=esc(t.slice(p,x.at))+`<button class="tm" data-act="timer" data-m="${x.lo}" data-n="${n+1}" aria-label="Start ${dur(x.lo)} timer">${esc(t.slice(x.at,x.at+x.len))}</button>`;p=x.at+x.len});return(o+esc(t.slice(p))).replace(/^([^:.<]{3,40}): /,'<b>$1</b><br>')}
+const REVIEWS=new Map();
+const reviewList=l=>`<ul class="reviews">${l.map(x=>`<li><div>${x.s?starRow(x.s):''}<b>${esc(x.name)}</b>${x.at?`<span class="small soft">${day(x.at)}</span>`:''}</div><p>${esc(x.text.length>420?x.text.slice(0,400).replace(/\s\S*$/,'')+'…':x.text)}</p></li>`).join('')}</ul>`;
+function reviewHtml(r){
+  const v=REVIEWS.get(r.src),rate=v?.rate||r.rate,host=r.src?new URL(r.src).hostname.replace('www.',''):'';if(!r.src||/pinterest|wikibooks/.test(host))return'';
+  const link=`<a class="link" href="${esc(safeUrl(r.src))}" target="_blank" rel="noopener">Read them on ${esc(host)}</a>`;
+  return`<div class="sec"><h2>Reviews</h2>${rate?`<p class="score"><b>${(+rate.a).toFixed(1).replace('5.0','5')}</b>${starRow(Math.round(rate.a))}<span class="soft">${rate.n?`${+rate.n} ${rate.n===1?'rating':'ratings'}`:''}</span></p>`:''}${v===undefined?'<p class="soft">Loading reviews…</p>':v?.list.length?reviewList(v.list.slice(0,3))+(v.list.length>3?`<button class="btn alt wide" data-act="allreviews">Show ${v.list.length} reviews</button>`:''):`<p class="soft">${rate?'This site doesn’t share the written reviews.':'No ratings found for this recipe.'}</p>${link}`}</div>`;
+}
+async function loadReviews(r){
+  if(!r?.src||/pinterest\.|wikibooks\.|themealdb\./.test(r.src)||REVIEWS.has(r.src))return;
+  const v=await getReviews(r.src,r.pid);REVIEWS.set(r.src,v);
+  if(v?.rate&&JSON.stringify(v.rate)!==JSON.stringify(r.rate)){r.rate=v.rate;if(r!==draft)save()}
+  if(cur().v==='r'&&rec(cur().id)===r){const e=$('#reviews');if(e)e.innerHTML=reviewHtml(r);const m=$('#toprate');if(m)m.innerHTML=rateHtml(r.rate)}
+}
 V.r=id=>{
   const r=rec(id);if(!r)return V.book();const last=bakesOf(id).find(b=>b.note),pc=bakers(r),fam=S.recipes.filter(x=>(x.root||x.id)===(r.root||r.id)),df=diff(r),isDraft=draft===r;
   return`<div class="hero">${pic(r)}<nav><button class="round" data-act="back" aria-label="Back">${ic('back')}</button>${isDraft?'':`<span style="display:flex;gap:8px"><button class="round" data-act="more" aria-label="More options">${ic('dots')}</button></span>`}</nav></div>
-  <div class="sec" style="padding-top:20px"><h1>${esc(r.title)}</h1><p class="meta">${r.steps.length?(isDraft?`<span>${dur(totalMins(r))}</span>`:`<button class="plan-btn" data-act="plan" aria-label="${dur(totalMins(r))}, plan when to start">${ic('clock')}${dur(totalMins(r))}</button>`):''}${r.makes?`<span>${esc(r.makes)}</span>`:''}${r.src?`<a href="${esc(safeUrl(r.src))}" target="_blank" rel="noopener">${esc(new URL(r.src).hostname.replace('www.',''))}</a>`:''}</p>${last?`<div class="note"><b>From last time (${day(last.at)})</b><br>${esc(last.note)}</div>`:''}</div>
+  <div class="sec" style="padding-top:20px"><h1>${esc(r.title)}</h1><p class="meta"><button id="toprate" data-act="reviews">${rateHtml(r.rate)}</button>${r.steps.length?(isDraft?`<span>${dur(totalMins(r))}</span>`:`<button class="plan-btn" data-act="plan" aria-label="${dur(totalMins(r))}, plan when to start">${ic('clock')}${dur(totalMins(r))}</button>`):''}${r.makes?`<span>${esc(r.makes)}</span>`:''}${r.src?`<a href="${esc(safeUrl(r.src))}" target="_blank" rel="noopener">${esc(new URL(r.src).hostname.replace('www.',''))}</a>`:''}</p>${last?`<div class="note"><b>From last time (${day(last.at)})</b><br>${esc(last.note)}</div>`:''}</div>
   ${fam.length>1?`<div class="sec"><h2>Versions</h2><div class="scroll">${fam.map((x,i)=>{const b=bakesOf(x.id)[0];return`<a class="chip" href="#r/${x.id}" ${x===r?'aria-current="true"':''}>${esc(x.ver||'Original')}${b?` ${b.stars}★`:''}</a>`}).join('')}</div>${r.root?`<div style="margin-top:12px">${df.length?`<p class="small soft">Changed from the original</p><ul class="diff">${df.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="soft">Still the same as the original. Edit it to try something.</p>'}</div>`:''}</div>`:''}
   ${r.ing.length?tinBox(r):''}
   <div class="sec"><h2>Ingredients</h2>${r.ing.length?`<div class="seg"><button data-act="units" data-u="metric" aria-pressed="${S.units==='metric'}">Grams</button>${pc?`<button data-act="units" data-u="pct" aria-pressed="${S.units==='pct'}">Baker’s %</button>`:''}<button data-act="units" data-u="as" aria-pressed="${S.units==='as'}">As written</button></div><p class="small soft" id="wt" style="margin-top:10px">${weightLine(r)}</p><ul class="ing" id="ing">${ingList(r)}</ul>`:`<p class="soft">This page didn’t give up its recipe. Open it, copy the ingredients and steps, then add them here.</p><div class="chips" style="margin-top:14px"><button class="btn" data-act="edit">Add the recipe</button></div>`}</div>
   ${r.steps.length?`<div class="sec"><h2>Method</h2><ol class="steps">${r.steps.map((s,n)=>`<li><span>${stepHtml(s,n)}</span></li>`).join('')}</ol></div>`:''}
+  <div id="reviews">${reviewHtml(r)}</div>
   ${isDraft?`<div class="start"><button class="btn" data-act="keep">Save to my recipes</button></div>`:r.steps.length?`<div class="start"><a class="btn alt" href="#bake/${r.id}">Step view</a><button class="btn" data-act="finish">Log bake</button></div>`:''}`;
 };
 V.edit=id=>{const r=id==='new'?(draft&&draft.id==='new'?draft:{title:'',ing:[],steps:[]}):rec(id);if(!r)return V.book();
@@ -272,6 +289,9 @@ const cur=()=>{const [v,id]=location.hash.slice(1).split('/');return{v:v||'find'
 const paintCake=()=>{$('#cake').innerHTML=drawCake(S.cake);$('#cwords').innerHTML=cakeRows(S.cake);save()};
 const pickPart=(t,kind,act,sel)=>sheet(t,Object.keys(PARTS[kind]).map(k=>partRow(kind,k,act,sel.includes(k))).join(''));
 const A={
+  sort:d=>{S.sort=d.s;save();const f=$('#found');f.innerHTML=foundHtml();hydrate(f)},
+  reviews:()=>$('#reviews').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),
+  allreviews:()=>sheet('Reviews',reviewList(REVIEWS.get(rec(cur().id).src).list)),
   csize:()=>sheet('Size and layers',`<label class="field"><span>Ring, <span id="csizev" style="display:inline">${S.cake.a}</span> cm</span><input type="range" id="csize" min="12" max="32" value="${S.cake.a}"></label><label class="field"><span><span id="clayv" style="display:inline">${S.cake.n}</span> layers</span><input type="range" id="clay" min="2" max="5" value="${S.cake.n}"></label><button class="btn wide" data-act="close">Done</button>`),
   cbase:()=>pickPart('Layers','base','setbase',[S.cake.base]),
   ccover:()=>pickPart('Finish','cover','setcover',[S.cake.cover]),
@@ -361,7 +381,7 @@ document.addEventListener('change',async e=>{
 });
 let pending;
 A.restoreyes=async()=>{for(const[k,v]of Object.entries(pending.photos||{}))if(/^data:image\/[a-z]+;base64,/.test(v)){photos.set(k,v);if(db)await req(kv('readwrite').put(v,'photo:'+k))}S={...fresh(),...pending.state,timers:[],bake:null};
-  S.recipes.forEach(r=>{r.id=String(r.id).replace(/[^\w-]/g,'');r.ing=(r.ing||[]).map(String);r.steps=(r.steps||[]).map(String);r.src=safeUrl(r.src);if(r.img&&!r.img.startsWith('db:'))r.img=safeUrl(r.img)});
+  S.recipes.forEach(r=>{r.id=String(r.id).replace(/[^\w-]/g,'');r.ing=(r.ing||[]).map(String);r.steps=(r.steps||[]).map(String);r.src=safeUrl(r.src);r.rate=okRate({a:+r.rate?.a,n:+r.rate?.n})||undefined;r.pid=+r.pid||undefined;if(r.img&&!r.img.startsWith('db:'))r.img=safeUrl(r.img)});
   S.recipes.forEach(r=>{const c=r.cake;if(c&&!(PARTS.base[c.base]&&PARTS.cover[c.cover]&&Array.isArray(c.fills)&&c.fills.length&&c.fills.every(f=>PARTS.fill[f])&&c.a>=10&&c.a<=40&&c.n>=2&&c.n<=5))delete r.cake});
   S.bakes.forEach(b=>{b.id=String(b.id).replace(/[^\w-]/g,'');b.rid=String(b.rid).replace(/[^\w-]/g,'');b.stars=+b.stars||0;if(b.img&&!b.img.startsWith('db:'))b.img=''});
   await save();closeSheet();go('book');toast('Your recipes are back')};
@@ -391,7 +411,7 @@ function render(keep){
   $('#app').innerHTML=V[v](id);document.body.classList.toggle('has-start',!!$('.start'));
   $('#nav').innerHTML=[['find','Find'],['book','Recipes'],['home','Create'],['diary','Diary'],['help','Tools']].map(([k,l])=>`<a href="#${k}" ${k===v||k==='book'&&(v==='r'||v==='edit')?'aria-current="page"':''}>${ic(k==='home'?'cake':k)}${l}</a>`).join('');
   hydrate();scrollTo(0,keep?y:0);
-  if(v==='find')loadFind();if(v==='help')conv();
+  if(v==='find')loadFind();if(v==='r')loadReviews(rec(id));if(v==='help')conv();
   if(v==='bake'||v==='r')wake();else{lock?.release?.();lock=null;window.speechSynthesis?.cancel()}
 }
 addEventListener('hashchange',()=>{scaleOpen=false;closeSheet();render()});

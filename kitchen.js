@@ -154,7 +154,7 @@ function fromLD(html){
     const o=find(j);if(!o)continue;
     const steps=[];const walk=x=>{if(!x)return;if(typeof x==='string')steps.push(...plain(x).split(/\n+/));else if(Array.isArray(x))x.forEach(walk);else if(x.itemListElement)walk(x.itemListElement);else walk(x.text||x.name)};walk(o.recipeInstructions);
     const im=[].concat(o.image||[])[0],y=[].concat(o.recipeYield||[]).map(String).sort((a,b)=>b.length-a.length)[0]||'';
-    return tidy({title:plain(o.name),img:safeUrl(im&&im.url||im||''),mins:iso(o.totalTime)||iso(o.prepTime)+iso(o.cookTime),makes:/^\d+$/.test(y)?y+' servings':plain(y),ing:[].concat(o.recipeIngredient).map(x=>plain(x)),steps});
+    const ar=o.aggregateRating||{};return tidy({rate:okRate({a:+ar.ratingValue,n:+(ar.ratingCount||ar.reviewCount||0)})||undefined,title:plain(o.name),img:safeUrl(im&&im.url||im||''),mins:iso(o.totalTime)||iso(o.prepTime)+iso(o.cookTime),makes:/^\d+$/.test(y)?y+' servings':plain(y),ing:[].concat(o.recipeIngredient).map(x=>plain(x)),steps});
   }
   return null;
 }
@@ -226,10 +226,10 @@ async function fromSite(url){
   if(/(^|\.)wikibooks\.org$/.test(new URL(url).hostname)){try{const j=await(await fetch('https://en.wikibooks.org/w/api.php?origin=*&action=parse&prop=text&format=json&page='+encodeURIComponent(decodeURIComponent(new URL(url).pathname.replace('/wiki/',''))))).json();const q=fromText(pageText(j.parse.text['*']));q.title=plain(j.parse.title).replace(/^Cookbook:/,'');return q.ing.length>1&&q.steps.length?q:null}catch{return null}}
   const u=new URL(url),slug=(u.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html?$/,'');if(!slug)return null;
   const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
-  try{const x=await fetch(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed=wp:featuredmedia&_fields=title,content,_links,_embedded`,{signal:c.signal});if(!x.ok)return null;const p=(await x.json())[0];if(!p?.content)return null;
+  try{const x=await fetch(`${u.origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed=wp:featuredmedia&_fields=id,title,content,_links,_embedded`,{signal:c.signal});if(!x.ok)return null;const p=(await x.json())[0];if(!p?.content)return null;
     const html=p.content.rendered||'';let q=fromCard(html);
     if(!q){q=fromText(pageText(html));if(q.ing.filter(l=>parseIng(l).k).length<3||!q.steps.length)return null}
-    q.title=plain(p.title?.rendered);q.img=safeUrl(p._embedded?.['wp:featuredmedia']?.[0]?.source_url||'');return q;
+    q.pid=p.id;q.rate=ratingFrom(html)||undefined;q.title=plain(p.title?.rendered);q.img=safeUrl(p._embedded?.['wp:featuredmedia']?.[0]?.source_url||'');return q;
   }catch{return null}finally{clearTimeout(t)}
 }
 async function readRecipe(url){
@@ -281,11 +281,53 @@ async function searchSite([name,host],q,order='relevance',exact=false,mentions=f
   if(host==='en.wikibooks.org')return wikiSearch(name,q);
   const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
   try{
-    const res=await fetch(`https://${host}/wp-json/wp/v2/posts?search=${encodeURIComponent(q)}&per_page=${exact?16:6}&orderby=${order}&_embed=wp:featuredmedia&_fields=title,link,_links,_embedded`,{signal:c.signal});if(!res.ok)throw Error('status '+res.status);
+    const res=await fetch(`https://${host}/wp-json/wp/v2/posts?search=${encodeURIComponent(q)}&per_page=${exact?16:6}&orderby=${order}&_embed=wp:featuredmedia&_fields=id,title,link,_links,_embedded`,{signal:c.signal});if(!res.ok)throw Error('status '+res.status);
     const words=queryWords(q);
     return(await res.json()).map((p,i)=>{
       const m=p._embedded?.['wp:featuredmedia']?.[0]||{},big=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=900&&x.source_url).sort((x,y)=>x.width-y.width)[0],z=Object.values(m.media_details?.sizes||{}).filter(x=>x.width>=480&&x.source_url).sort((x,y)=>x.width-y.width)[0],title=plain(p.title?.rendered),have=title.split(/[^\p{L}]+/u).map(stem);
-      return{title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:exact?+words.every(w=>have.includes(w)):titleScore(title,words)};
+      return{pid:p.id,title,link:safeUrl(p.link),img:safeUrl(z?.source_url||m.source_url||''),big:safeUrl(big?.source_url||m.source_url||''),site:name,i,score:exact?+words.every(w=>have.includes(w)):titleScore(title,words)};
     }).filter(x=>x.link&&x.title&&(x.score>0||mentions)&&!/^\d+\b|^what (is|are)\b|best .*recipes$|roundup|giveaway|travelogue|\bresort\b|\brestaurant\b|gift guide/i.test(x.title));
   }finally{clearTimeout(t)}
+}
+
+// ---------- ratings and reviews, as the recipe sites publish them ----------
+const okRate=x=>x&&x.a>=1&&x.a<=5?{a:Math.round(x.a*100)/100,n:Math.max(0,Math.round(x.n)||0)}:null;
+function ratingFrom(html){
+  const d=new DOMParser().parseFromString(html,'text/html'),T=s=>d.querySelector(s)?.textContent.trim()||'',f=s=>parseFloat(String(s||'').replace(',','.')),int=s=>parseInt(String(s||'').replace(/[.,](?=\d{3})/g,''),10);
+  let e=d.querySelector('.wprm-recipe-rating[data-average]');if(e)return okRate({a:f(e.dataset.average),n:int(e.dataset.count)});
+  if(T('.wprm-recipe-rating-average'))return okRate({a:f(T('.wprm-recipe-rating-average')),n:int(T('.wprm-recipe-rating-count'))||1});
+  if(e=d.querySelector('.wprm-recipe-rating'))return okRate({a:e.querySelectorAll('.wprm-rating-star-full').length+e.querySelectorAll('[class*="wprm-rating-star-half"],.wprm-rating-star-50').length/2,n:0});
+  if(e=d.querySelector('[data-mv-create-rating]'))return okRate({a:f(e.dataset.mvCreateRating),n:int(e.dataset.mvCreateTotalRatings)});
+  if(e=d.querySelector('.penci-rate-number'))return okRate({a:f(e.textContent),n:int((e.closest('.penci-recipe-rating')?.textContent.match(/(\d+)\s*vote/i)||[])[1])});
+  // "4.3 from 4 reviews", "4.6/5 - (9 votes)"
+  for(const x of d.querySelectorAll('.tasty-recipes-rating-label,a.tasty-recipes-rating,.tasty-recipes-rating,.rating,.kksr-legend,.kk-star-ratings')){
+    const m=((x.getAttribute('aria-label')||'')+' '+x.textContent).replace(/\s+/g,' ').match(/([1-5](?:[.,]\d+)?)\s*(?:\/\s*5|stars?|out of 5(?: stars)?)?\s*(?:from|based on|-)?\s*\(?\s*([\d.,]+)\s*(?:reviews?|votes?|ratings?)/i);
+    if(m)return okRate({a:f(m[1]),n:int(m[2])});
+  }
+  return null;
+}
+// A single 5-star vote shouldn't beat 4.8 from 200 people, so few votes are pulled towards the average
+const rankRate=x=>x?(x.a*(x.n||1)+4.3*6)/((x.n||1)+6):0;
+const RATES=new Map(); // link → {a,n} or null
+async function loadRatings(list,step){
+  const by={};list.filter(h=>h.pid&&!RATES.has(h.link)).forEach(h=>(by[new URL(h.link).origin]=by[new URL(h.link).origin]||[]).push(h));
+  await Promise.all(Object.entries(by).map(async([o,hs])=>{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+    try{const x=await fetch(`${o}/wp-json/wp/v2/posts?include=${hs.map(h=>h.pid).join()}&per_page=${hs.length}&_fields=id,content`,{signal:c.signal});if(!x.ok)return;const j=await x.json();hs.forEach(h=>{const p=j.find(p=>p.id===h.pid);if(p)RATES.set(h.link,ratingFrom(p.content?.rendered||''))});step()}catch{}finally{clearTimeout(t)}
+  }));
+}
+function readComment(c){
+  const d=new DOMParser().parseFromString(c.content?.rendered||'','text/html'),i=d.querySelector('img.wprm-comment-rating');
+  const s=+c.meta?.wprm_comment_rating||d.querySelectorAll('.wprm-rating-star-full').length||d.querySelectorAll('.tasty-recipes-rating-solid').length||+((i?.alt||'').match(/\d/)||[0])[0];
+  d.querySelectorAll('.wprm-comment-rating,.tasty-recipes-ratings,svg,script,style').forEach(e=>e.remove());
+  return{s:s>=1&&s<=5?s:0,text:d.body.textContent.replace(/\s+/g,' ').trim(),name:plain(c.author_name).split(/[\s@]/)[0].slice(0,24)||'Someone',at:Date.parse(c.date)||0};
+}
+async function getReviews(url,pid){
+  const u=new URL(url),get=async p=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const x=await fetch(u.origin+'/wp-json/wp/v2/'+p,{signal:c.signal});return x.ok?await x.json():null}catch{return null}finally{clearTimeout(t)}};
+  let rate=RATES.get(url);
+  if(!pid||rate===undefined){const slug=(u.pathname.split('/').filter(Boolean).pop()||'').replace(/\.html?$/,'');const j=await get('posts?_fields=id,content&'+(pid?'include='+pid:'slug='+encodeURIComponent(slug)));if(!j?.[0])return null;pid=j[0].id;rate=ratingFrom(j[0].content?.rendered||'');RATES.set(url,rate)}
+  const c=await get(`comments?post=${pid}&per_page=60&_fields=content,parent,meta,author_name,date`);
+  const list=(Array.isArray(c)?c:[]).filter(x=>!x.parent).map(readComment).filter(x=>x.text.length>15).sort((x,y)=>!!y.s-!!x.s||y.at-x.at);
+  if(!rate){const s=list.filter(x=>x.s);if(s.length)rate=okRate({a:s.reduce((t,x)=>t+x.s,0)/s.length,n:s.length})}
+  return{pid,rate,list};
 }
